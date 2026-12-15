@@ -290,14 +290,14 @@ export const en: Record<string, string> = {
   "license.modules.body":
     "<p>RemoteDeskRDP ships the following third-party components. The full licence text of each project is authoritative.</p>" +
     "<p><b>Apache-2.0</b></p>" +
-    "<ul><li><b>FreeRDP 3.33.1</b> – RDP protocol (<code>libfreerdp3</code>, <code>libfreerdp-client3</code>, <code>libwinpr3</code>, <code>libwinpr-tools3</code>, <code>libfreerdp-server3</code>, <code>libfreerdp-server-proxy3</code>, <code>libMacFreeRDP-library</code>)</li>" +
+    "<ul><li><b>FreeRDP 3.34.2</b> – RDP protocol (<code>libfreerdp3</code>, <code>libfreerdp-client3</code>, <code>libwinpr3</code>, <code>libwinpr-tools3</code>, <code>libfreerdp-server3</code>, <code>libfreerdp-server-proxy3</code>, <code>libMacFreeRDP-library</code>)</li>" +
     "<li><b>OpenSSL 3</b> – encryption (<code>libssl</code>, <code>libcrypto</code>)</li></ul>" +
     "<p><b>GNU LGPL 2.1 or later</b></p>" +
     "<ul><li><b>FFmpeg 8.0.1</b> – image scaling (<code>libavutil</code>, <code>libswscale</code>). Built without <code>--enable-gpl</code> and without <code>--enable-nonfree</code>, so the LGPL applies.</li>" +
     "<li><b>libusb 1.0.29</b> – USB redirection</li></ul>" +
     "<p><b>zlib licence</b></p>" +
     "<ul><li><b>SDL 3.2.28</b> – window, input, rendering (<code>libSDL3</code>), plus <code>libSDL3_image</code> and <code>libSDL3_ttf</code></li>" +
-    "<li><b>zlib 1.4.1.1</b> – data compression</li></ul>" +
+    "<li><b>zlib 1.3.1.2</b> – data compression</li></ul>" +
     "<p><b>BSD-2-Clause</b></p>" +
     "<ul><li><b>OpenH264</b> (Cisco Systems) – H.264 video coding</li></ul>" +
     "<p><b>BSD-3-Clause</b></p>" +
@@ -327,18 +327,18 @@ export const en: Record<string, string> = {
 
   "license.freerdp.h": "Modified files in FreeRDP and SDL",
   "license.freerdp.body":
-    "<p>The Apache-2.0 licence requires modified files to be marked as such. RemoteDeskRDP modifies <b>13 files</b> in FreeRDP 3.33.1 and <b>2 files</b> in SDL 3.2.28:</p>" +
-    "<p><b>FreeRDP 3.33.1</b></p>" +
+    "<p>The Apache-2.0 licence requires modified files to be marked as such. RemoteDeskRDP modifies <b>14 files</b> in FreeRDP 3.34.2 and <b>2 files</b> in SDL 3.2.28:</p>" +
+    "<p><b>FreeRDP 3.34.2</b></p>" +
     "<ul><li><code>scripts/bundle-mac-os.sh</code> – also builds the Cocoa client and UDP transport and applies the SDL patch.</li>" +
     "<li><code>client/Mac/cli/MainMenu.xib</code> – removes the fixed window size of 1024 × 768.</li>" +
     "<li><code>client/Mac/cli/AppDelegate.h</code> – declaration for <code>mac_set_view_size</code>.</li>" +
     "<li><code>client/Mac/cli/AppDelegate.m</code> – lets the session view grow with the window.</li>" +
-    "<li><code>client/Mac/CMakeLists.txt</code> – fixes a link error of the Cocoa client in FreeRDP 3.33.</li>" +
-    "<li><code>client/SDL/SDL3/sdl_freerdp.cpp</code> – presents once per frame instead of once per packet.</li>" +
-    "<li><code>client/SDL/SDL3/sdl_context.cpp</code> and <code>.hpp</code> – separates drawing from presenting; accepts dropped files and detects dragging out.</li>" +
+    "<li><code>client/Mac/CMakeLists.txt</code> – uses the shared client helpers without compiling them twice.</li>" +
+    "<li><code>client/SDL/SDL3/sdl_context.cpp</code> and <code>.hpp</code> – accepts dropped files and detects dragging out.</li>" +
     "<li><code>client/SDL/SDL3/sdl_window.cpp</code> – measures the displays without a fullscreen probe window, which prevents the brief black screen at startup.</li>" +
     "<li><code>client/SDL/SDL3/sdl_clip.cpp</code> and <code>.hpp</code> – handles drag and drop in both directions through the clipboard.</li>" +
     "<li><code>client/common/client_cliprdr_file.c</code> – adds <code>cliprdr_file_context_download_server_files</code>, which downloads files from the session immediately.</li>" +
+    "<li><code>client/common/client_cliprdr_file_apple.m</code> and <code>.h</code> – serializes immediate downloads with Finder reads.</li>" +
     "<li><code>include/freerdp/client/client_cliprdr_file.h</code> – its declaration.</li></ul>" +
     "<p><b>SDL 3.2.28</b></p>" +
     "<ul><li><code>src/video/cocoa/SDL_cocoaevents.m</code> – polls the clipboard at a throttled rate and hides an empty window from the main nib.</li>" +

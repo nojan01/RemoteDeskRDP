@@ -9,7 +9,7 @@ work_root="${project_root}/.build/freerdp"
 source_root="${work_root}/FreeRDP"
 backend_root="${project_root}/src-tauri/resources/freerdp"
 backend_app="${backend_root}/MacFreeRDP.app"
-freerdp_ref="${FREERDP_REF:-3.33.1}"
+freerdp_ref="${FREERDP_REF:-3.34.2}"
 # Seit 3.33 legt bundle-mac-os.sh Quellen, Bau und Ergebnis unter build-macos/
 # neben dem Skriptordner ab, nicht mehr im aktuellen Verzeichnis.
 build_base="${source_root}/build-macos"
@@ -56,13 +56,11 @@ fi
     rm -rf "${build_base}/src"
   fi
   # FreeRDP's macOS bundling script does not enable the Cocoa client by default,
-  # and the Cocoa window is pinned to a fixed size. The SDL client presents a
-  # frame per update packet, which makes every screen refresh wait for the
-  # display several times over. Files cannot be dragged into or out of the
-  # session. Measuring the displays through a fullscreen probe window blacks out
-  # the whole screen for a moment on macOS.
-  # The Cocoa library also fails to link since 3.32 because it compiles
-  # client.c without the oauth2.c helpers it now needs.
+  # and the Cocoa window is pinned to a fixed size. Files cannot be dragged
+  # into or out of the session. Measuring the displays through a fullscreen
+  # probe window blacks out the whole screen for a moment on macOS.
+  # The Cocoa library also compiles client.c twice, referencing internal
+  # OAuth/RAIL helpers that are hidden by the common client library.
   # Our patch fixes all of these.
   # Reset the patched files first so a partially reverted tree cannot silently
   # produce an unpatched backend.
@@ -70,10 +68,11 @@ fi
     client/Mac/CMakeLists.txt \
     client/Mac/cli/AppDelegate.h client/Mac/cli/AppDelegate.m client/Mac/cli/MainMenu.xib \
     client/SDL/SDL3/sdl_context.cpp client/SDL/SDL3/sdl_context.hpp \
-    client/SDL/SDL3/sdl_freerdp.cpp client/SDL/SDL3/sdl_clip.cpp client/SDL/SDL3/sdl_clip.hpp \
+    client/SDL/SDL3/sdl_clip.cpp client/SDL/SDL3/sdl_clip.hpp \
     client/SDL/SDL3/sdl_window.cpp \
-    client/common/client_cliprdr_file.c include/freerdp/client/client_cliprdr_file.h
-  git apply "${project_root}/scripts/patches/freerdp-3.33.1-macos-client.patch"
+    client/common/client_cliprdr_file.c client/common/client_cliprdr_file_apple.h \
+    client/common/client_cliprdr_file_apple.m include/freerdp/client/client_cliprdr_file.h
+  git apply "${project_root}/scripts/patches/freerdp-3.34.2-macos-client.patch"
   # SDL only compares the macOS clipboard when a window gains focus, so nothing
   # copied elsewhere ever reaches the session. bundle-mac-os.sh applies this
   # patch after cloning, so a fresh source tree is patched as well, and resets

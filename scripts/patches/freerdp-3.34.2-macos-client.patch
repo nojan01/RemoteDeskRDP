@@ -1,7 +1,7 @@
-Anpassungen an FreeRDP 3.33.1 für RemoteDesk
+Anpassungen an FreeRDP 3.34.2 für RemoteDesk
 ============================================
 
-Erzeugt gegen den unveränderten Stand des Tags 3.33.1. Wird von
+Erzeugt gegen den unveränderten Stand des Tags 3.34.2. Wird von
 scripts/build-freerdp-backend.sh angewendet, nachdem die betroffenen Dateien
 per `git checkout --` zurückgesetzt wurden.
 
@@ -12,6 +12,8 @@ per `git checkout --` zurückgesetzt wurden.
    FreeRDP 3.33 führt sie als experimentell und baut sie sonst nicht mit.
    Ausserdem wendet es nach dem Klonen der Abhängigkeiten den SDL-Patch aus
    REMOTEDESK_SDL_PATCH an (siehe sdl-3.2.28-clipboard-poll.patch).
+   OpenSSL wird mit -headerpad_max_install_names gelinkt, damit die portablen
+   versionsgebundenen Bibliothekspfade auch in Engine-Modulen Platz haben.
 
 2. client/Mac/cli/MainMenu.xib, client/Mac/cli/AppDelegate.{h,m}
    Das Fenster des Cocoa-Clients war auf 1024x768 festgenagelt (minSize gleich
@@ -22,13 +24,11 @@ per `git checkout --` zurückgesetzt wurden.
    Client setScrollOffset:y:w:h: nie aufruft und Skalierung samt
    Mauskoordinaten sonst toter Code bleiben.
 
-3. client/SDL/SDL3/sdl_{context,freerdp}.{cpp,hpp}
-   Der SDL-Client stellt je eingegangenem Aktualisierungspaket ein Bild dar.
-   Jedes SDL_RenderPresent wartet auf den Bildwechsel des Monitors, ein
-   Bildaufbau aus zwanzig Paketen kostet somit zwanzig Wartezyklen. Nun
-   zeichnet drawToWindows(rects, false) nur in die Fenster, und erst nach dem
-   Leeren der Warteschlange stellt presentWindows() einmal dar. Gemessen (mit
-   3.26.0) sank die Renderlast im Hauptthread von 47 auf 1 Prozent.
+3. Renderpfad seit FreeRDP 3.34
+   Der Upstream-Client sammelt inzwischen alle anstehenden Rechtecke, bevor
+   er drawToWindows aufruft. Unser eigener presentWindows-/present-Schalter
+   entfaellt deshalb vollstaendig; sdl_freerdp.cpp bleibt unveraendert. So
+   bleiben auch das neue Overlay und die Renderer-Ereignisse erhalten.
 
 4. client/SDL/SDL3/sdl_clip.{cpp,hpp}, sdl_context.{cpp,hpp}
    (Ziehen und Fallenlassen: Mac -> Sitzung)
@@ -48,8 +48,7 @@ per `git checkout --` zurückgesetzt wurden.
    Strg+V ginge ins Leere. waitForDropAck() wartet deshalb auf das Ereignis,
    das ReceiveFormatListResponse setzt. Danach folgen Zeigerbewegung,
    Fokusklick und Strg+V an der Stelle des Loslassens - umgerechnet über
-   dieselbe Kette wie echte Mausereignisse (eventToPixelCoordinates,
-   removeLocalScaling, applyMonitorOffset), sonst zeigt der Gastzeiger bei
+   dieselbe Kette wie echte Mausereignisse (screenToRdp), sonst zeigt der Gastzeiger bei
    skalierten Fenstern woandershin.
 
 5. client/SDL/SDL3/sdl_clip.{cpp,hpp}, sdl_context.{cpp,hpp},
@@ -70,10 +69,12 @@ per `git checkout --` zurückgesetzt wurden.
 
    macOS braucht beim Beginn des Ziehens fertige Dateien. FreeRDP holt
    Serverdateien seit 3.33 erst beim Einfügen ab (client_cliprdr_file_apple.m).
-   Die neue Funktion cliprdr_file_context_download_server_files() nutzt
-   dieselben Bausteine (apple_set_server_files, apple_provide_file), lädt aber
-   sofort alles herunter und liefert die Pfade. Die gehen an
-   RemoteDesk_StartFileDrag() im SDL-Patch, ab dort führt macOS den Vorgang.
+   Die neue Funktion cliprdr_file_context_download_server_files() erfasst die
+   Clipboard-Generation vor der Dateiliste und verwendet AppleOffer samt
+   Pfadpruefung und Abbruchlogik aus Upstream. Ein synchroner Helfer in
+   client_cliprdr_file_apple.{h,m} fuehrt den Download auf derselben seriellen
+   NSOperationQueue wie Finder-Lesezugriffe aus. Unvollstaendige Downloads
+   werden verworfen. Die fertigen Pfade gehen an RemoteDesk_StartFileDrag().
 
 6. client/SDL/SDL3/sdl_window.cpp (schwarzer Bildschirm beim Start)
    Zum Vermessen der Monitore öffnet der SDL-Client je Display ein kleines
@@ -83,29 +84,23 @@ per `git checkout --` zurückgesetzt wurden.
    schwarz. FreeRDP fragt unter Wayland und X11 bereits ohne Fenster ab
    (queryDisplay); unter macOS geschieht das nun ebenso.
 
-7. client/Mac/CMakeLists.txt (Fehler von FreeRDP, auch in master)
-   Die Cocoa-Bibliothek übersetzt ../common/client.c ein zweites Mal. Seit
-   3.32 ruft client.c die OAuth2-Hilfen aus oauth2.c, die libfreerdp-client
-   nicht exportiert - das Linken von libMacFreeRDP-library scheitert mit
-   "Undefined symbols _freerdp_oauth2_*". oauth2.c wird nun mit übersetzt.
-
-Entfallen gegenüber dem Patch für 3.26.0, weil FreeRDP es inzwischen selbst
-löst: die Baufehler in client/Mac/Keyboard.m, die leere Formatliste beim
-Aushandeln der Zwischenablage, das Kopieren von Dateien in beide Richtungen
-samt Prozentkodierung (WITH_CLIPRDR_FILE_APPLE), das Alpha-Blenden der
-Texturen und der RAIL-Handshake (eigene RemoteApp-Unterstützung in
-sdl_rail.cpp).
+7. client/Mac/CMakeLists.txt (Linkfehler des Cocoa-Clients)
+   Der Cocoa-Client kompiliert common/client.c nicht mehr ein zweites Mal.
+   Die oeffentlichen Funktionen kommen aus freerdp-client; so werden interne
+   OAuth-/RAIL-Helfer nicht erneut mit versteckten Symbolen gelinkt.
 
 diff --git a/client/Mac/CMakeLists.txt b/client/Mac/CMakeLists.txt
-index d690a72..8f19f46 100644
+index d690a72..d6923e6 100644
 --- a/client/Mac/CMakeLists.txt
 +++ b/client/Mac/CMakeLists.txt
-@@ -56,7 +56,7 @@ if("${CMAKE_GENERATOR}" MATCHES "Xcode")
+@@ -56,7 +56,9 @@ if("${CMAKE_GENERATOR}" MATCHES "Xcode")
    set(IS_XCODE ON)
  endif()
  
 -add_library(${PROJECT_NAME} ../common/client.c ${SOURCES} ${HEADERS} ${RESOURCES})
-+add_library(${PROJECT_NAME} ../common/client.c ../common/oauth2.c ${SOURCES} ${HEADERS} ${RESOURCES})
++# RemoteDesk: common client helpers already live in freerdp-client. Compiling
++# client.c again here references internal OAuth/RAIL symbols hidden by that library.
++add_library(${PROJECT_NAME} ${SOURCES} ${HEADERS} ${RESOURCES})
  
  set(LIBS ${EXTRA_LIBS} freerdp-client)
  
@@ -208,7 +203,7 @@ index f647699..a461dee 100644
                  <rect key="frame" x="0.0" y="0.0" width="1024" height="768"/>
                  <autoresizingMask key="autoresizingMask"/>
 diff --git a/client/SDL/SDL3/sdl_clip.cpp b/client/SDL/SDL3/sdl_clip.cpp
-index 379d885..6c9b7b7 100644
+index 35c7ee5..edc6cdf 100644
 --- a/client/SDL/SDL3/sdl_clip.cpp
 +++ b/client/SDL/SDL3/sdl_clip.cpp
 @@ -28,6 +28,7 @@
@@ -238,7 +233,7 @@ index 379d885..6c9b7b7 100644
  }
  
  bool sdlClip::init(CliprdrClientContext* clip)
-@@ -294,6 +300,157 @@ bool sdlClip::uninit(CliprdrClientContext* clip)
+@@ -297,6 +303,146 @@ bool sdlClip::uninit(CliprdrClientContext* clip)
  	return true;
  }
  
@@ -356,21 +351,10 @@ index 379d885..6c9b7b7 100644
 +		return paths;
 +	}
 +
-+	/* Die Dateiliste roh holen, wie es cliprdr_file_context_set_local_clipboard_data
-+	 * auch tut. Das Clipboard-Ereignis dazu steht noch in der Warteschlange des
-+	 * SDL-Threads, der hier blockiert. */
-+	size_t size = 0;
-+	auto data = ClipDataCb(this, s_type_FileGroupDescriptorW, &size);
-+	if (!data || (size == 0))
-+	{
-+		WLog_Print(_log, WLOG_WARN, "Dateiliste des Gasts ist leer");
-+		return paths;
-+	}
-+
-+	/* Laedt alle Dateien herunter und liefert die lokalen Pfade, je Zeile einer.
-+	 * Windows-Dateinamen enthalten keinen Zeilenumbruch. */
++	/* Der Helfer merkt die Clipboard-Generation vor der Dateiliste und laedt
++	 * auf derselben seriellen Warteschlange wie Finder-Lesezugriffe herunter. */
 +	auto list = std::unique_ptr<char, decltype(&free)>(
-+	    cliprdr_file_context_download_server_files(_file, data, size), free);
++	    cliprdr_file_context_download_server_files(_file, ClipDataCb, this), free);
 +	if (!list)
 +	{
 +		WLog_Print(_log, WLOG_WARN, "Dateien des Gasts nicht abgeholt");
@@ -396,7 +380,7 @@ index 379d885..6c9b7b7 100644
  bool sdlClip::contains(const char** mime_types, Sint32 count)
  {
  	for (Sint32 x = 0; x < count; x++)
-@@ -384,6 +541,10 @@ bool sdlClip::handleEvent(const SDL_ClipboardEvent& ev)
+@@ -387,6 +533,10 @@ bool sdlClip::handleEvent(const SDL_ClipboardEvent& ev)
  		ClipboardLockGuard systemlock(_system);
  		std::scoped_lock lock(_lock);
  		clearServerFormats();
@@ -407,7 +391,7 @@ index 379d885..6c9b7b7 100644
  	}
  
  	const std::string mime_html = s_mime_html;
-@@ -798,6 +959,10 @@ UINT sdlClip::ReceiveServerFormatList(CliprdrClientContext* context,
+@@ -790,6 +940,10 @@ UINT sdlClip::ReceiveServerFormatList(CliprdrClientContext* context,
  		clipboard->_current_mimetypes.emplace_back(s_mime_uri_list);
  		clipboard->_current_mimetypes.emplace_back(s_mime_gnome_copied_files);
  		clipboard->_current_mimetypes.emplace_back(s_mime_mate_copied_files);
@@ -418,7 +402,7 @@ index 379d885..6c9b7b7 100644
  	}
  	clipboard->_current_mimetypes.emplace_back(clipboard->_mime_uuid.c_str());
  
-@@ -831,7 +996,7 @@ UINT sdlClip::ReceiveServerFormatList(CliprdrClientContext* context,
+@@ -822,7 +976,7 @@ UINT sdlClip::ReceiveServerFormatList(CliprdrClientContext* context,
  	return ret;
  }
  
@@ -427,7 +411,7 @@ index 379d885..6c9b7b7 100644
                                          const CLIPRDR_FORMAT_LIST_RESPONSE* formatListResponse)
  {
  	WINPR_ASSERT(context);
-@@ -839,6 +1004,14 @@ UINT sdlClip::ReceiveFormatListResponse(WINPR_ATTR_UNUSED CliprdrClientContext*
+@@ -830,6 +984,14 @@ UINT sdlClip::ReceiveFormatListResponse(WINPR_ATTR_UNUSED CliprdrClientContext*
  
  	if (formatListResponse->common.msgFlags & CB_RESPONSE_FAIL)
  		WLog_WARN(TAG, "format list update failed");
@@ -442,7 +426,7 @@ index 379d885..6c9b7b7 100644
  	return CHANNEL_RC_OK;
  }
  
-@@ -851,7 +1024,12 @@ std::shared_ptr<BYTE> sdlClip::getLocalData(uint32_t formatId, uint32_t& len)
+@@ -842,7 +1004,12 @@ std::shared_ptr<BYTE> sdlClip::getLocalData(uint32_t formatId, uint32_t& len)
  	/* The local clipboard still holds what this session received from the server (the
  	 * server asked before our format list reached it). Reading it through SDL would call
  	 * ClipDataCb and ask the server for its own data, so fail the request instead. */
@@ -456,7 +440,7 @@ index 379d885..6c9b7b7 100644
  	{
  		WLog_Print(_log, WLOG_DEBUG, "local clipboard holds server data, not answering request");
  		return {};
-@@ -955,7 +1133,14 @@ std::shared_ptr<BYTE> sdlClip::getLocalData(uint32_t formatId, uint32_t& len)
+@@ -946,7 +1113,14 @@ std::shared_ptr<BYTE> sdlClip::getLocalData(uint32_t formatId, uint32_t& len)
  		 * the channel thread needs the locks to deliver server data. */
  		size_t size = 0;
  		std::shared_ptr<void> sdldata;
@@ -473,10 +457,10 @@ index 379d885..6c9b7b7 100644
  			    std::shared_ptr<void>(cliprdr_file_context_get_local_uri_list(_file, &size), free);
  		if (!sdldata)
 diff --git a/client/SDL/SDL3/sdl_clip.hpp b/client/SDL/SDL3/sdl_clip.hpp
-index 73e5e71..9614e39 100644
+index d21c4fc..17f67fc 100644
 --- a/client/SDL/SDL3/sdl_clip.hpp
 +++ b/client/SDL/SDL3/sdl_clip.hpp
-@@ -91,6 +91,30 @@ class sdlClip
+@@ -79,6 +79,30 @@ class sdlClip
  
  	[[nodiscard]] bool handleEvent(const SDL_ClipboardEvent& ev);
  
@@ -507,7 +491,7 @@ index 73e5e71..9614e39 100644
  	/* Answers the queued server CB_FORMAT_DATA_REQUESTs. Runs on the SDL main thread: the SDL
  	 * clipboard API is main-thread only, and ReceiveFormatDataRequest only queues them. */
  	void handleDataRequests();
-@@ -183,4 +207,11 @@ class sdlClip
+@@ -172,4 +196,11 @@ class sdlClip
  	bool _reading_server = false;
  	std::string _uuid;
  	std::string _mime_uuid;
@@ -520,50 +504,28 @@ index 73e5e71..9614e39 100644
 +	HANDLE _server_files = nullptr;
  };
 diff --git a/client/SDL/SDL3/sdl_context.cpp b/client/SDL/SDL3/sdl_context.cpp
-index 0c55ecb..12919d8 100644
+index 4295896..6436249 100644
 --- a/client/SDL/SDL3/sdl_context.cpp
 +++ b/client/SDL/SDL3/sdl_context.cpp
-@@ -39,6 +39,17 @@
- static constexpr auto sdl_allow_screensaver = "sdl-allow-screensaver";
+@@ -48,6 +48,17 @@ static constexpr auto sdl_allow_screensaver = "sdl-allow-screensaver";
  static constexpr auto sdl_connection_dialog = "sdl-connection-dialog";
+ static constexpr auto sdl_info = "sdl-info";
  
-+/* RemoteDesk: in src/SDL/src/video/cocoa/SDL_cocoawindow.m ergaenzt. SDL hat
-+ * keine oeffentliche Schnittstelle, um einen Ziehvorgang zu starten. */
++/* RemoteDesk: in SDL_cocoawindow.m ergaenzt. SDL hat keine oeffentliche
++ * Schnittstelle, um einen Ziehvorgang zu starten. */
 +#if defined(__APPLE__)
 +extern "C" bool RemoteDesk_StartFileDrag(SDL_Window* window, const char* const* paths, int count);
 +#else
 +static bool RemoteDesk_StartFileDrag(SDL_Window*, const char* const*, int)
 +{
-+	return false;
++    return false;
 +}
 +#endif
 +
  SdlContext::SdlContext(rdpContext* context)
      : _context(context), _log(WLog_Get(CLIENT_TAG("SDL"))), _cursor(nullptr, sdl_Pointer_FreeCopy),
        _rdpThreadRunning(false), _primary(nullptr, SDL_DestroySurface), _disp(this), _input(this),
-@@ -1041,7 +1052,8 @@ void SdlContext::updateMonitorDataFromOffsets()
- 	}
- }
- 
--bool SdlContext::drawToWindow(SdlWindow& window, const std::vector<SDL_Rect>& rects)
-+bool SdlContext::drawToWindow(SdlWindow& window, const std::vector<SDL_Rect>& rects,
-+                              bool present)
- {
- 	if (!isConnected())
- 		return true;
-@@ -1081,7 +1093,10 @@ bool SdlContext::drawToWindow(SdlWindow& window, const std::vector<SDL_Rect>& re
- 			return false;
- 	}
- 
--	window.updateSurface();
-+	if (present)
-+		window.updateSurface();
-+	else
-+		_presentPending = true;
- 	return true;
- }
- 
-@@ -1251,6 +1266,22 @@ static bool onWindowEdge(SDL_WindowID id, float x, float y)
+@@ -1337,6 +1348,22 @@ static bool onWindowEdge(SDL_WindowID id, float x, float y)
  
  bool SdlContext::handleEvent(const SDL_MouseMotionEvent& ev)
  {
@@ -586,7 +548,7 @@ index 0c55ecb..12919d8 100644
  	SDL_Event copy{};
  	copy.motion = ev;
  	/* SDL follows a release outside the window with a motion clamped to its edge: drop it. */
-@@ -1467,6 +1498,15 @@ bool SdlContext::handleEvent(const SDL_DisplayEvent& ev)
+@@ -1554,6 +1581,15 @@ bool SdlContext::handleEvent(const SDL_DisplayEvent& ev)
  
  bool SdlContext::handleEvent(const SDL_MouseButtonEvent& ev)
  {
@@ -602,7 +564,7 @@ index 0c55ecb..12919d8 100644
  	SDL_Event copy = {};
  	copy.button = ev;
  	if (_rail.enabled())
-@@ -1685,6 +1725,182 @@ SDL_FRect SdlContext::pixelToScreen(SDL_WindowID id, const SDL_FRect& pos, bool
+@@ -1816,6 +1852,176 @@ SDL_FRect SdlContext::pixelToScreen(SDL_WindowID id, const SDL_FRect& pos, bool
  	return r;
  }
  
@@ -669,18 +631,12 @@ index 0c55ecb..12919d8 100644
 +
 +	/* Dieselbe Umrechnung wie bei echten Mausereignissen, sonst zeigt der
 +	 * Gastzeiger bei skalierten Fenstern an die falsche Stelle. */
-+	SDL_Event copy{};
-+	copy.motion.type = SDL_EVENT_MOUSE_MOTION;
-+	copy.motion.windowID = _dropWindow;
-+	copy.motion.x = _dropX;
-+	copy.motion.y = _dropY;
-+	if (!eventToPixelCoordinates(_dropWindow, copy))
++	SDL_FPoint pos{};
++	if (!screenToRdp(_dropWindow, { _dropX, _dropY }, pos))
 +		return true;
-+	removeLocalScaling(copy.motion.x, copy.motion.y);
-+	applyMonitorOffset(copy.motion.windowID, copy.motion.x, copy.motion.y);
 +
-+	const auto px = static_cast<INT32>(copy.motion.x);
-+	const auto py = static_cast<INT32>(copy.motion.y);
++	const auto px = static_cast<INT32>(pos.x);
++	const auto py = static_cast<INT32>(pos.y);
 +
 +	/* Ein kurzer Klick setzt den Fokus im Gast auf das Fenster unter dem
 +	 * Zeiger -- ohne ihn landete Strg+V im zuletzt aktiven Fenster. */
@@ -785,7 +741,7 @@ index 0c55ecb..12919d8 100644
  bool SdlContext::handleEvent(const SDL_Event& ev)
  {
  	if ((ev.type >= SDL_EVENT_DISPLAY_FIRST) && (ev.type <= SDL_EVENT_DISPLAY_LAST))
-@@ -1747,6 +1963,14 @@ bool SdlContext::handleEvent(const SDL_Event& ev)
+@@ -1878,6 +2084,14 @@ bool SdlContext::handleEvent(const SDL_Event& ev)
  			const auto& cev = ev.key;
  			return getInputChannelContext().handleEvent(cev);
  		}
@@ -800,65 +756,11 @@ index 0c55ecb..12919d8 100644
  		default:
  			return true;
  	}
-@@ -1845,7 +2069,7 @@ bool SdlContext::useLocalScale() const
- 	return !dynResize && !fs && !multimon;
- }
- 
--bool SdlContext::drawToWindows(const std::vector<SDL_Rect>& rects)
-+bool SdlContext::drawToWindows(const std::vector<SDL_Rect>& rects, bool present)
- {
- 	/* RAIL damage is per-window (_gfxDamage), not in the rects queue: repaint every tick. */
- 	if (_rail.enabled())
-@@ -1889,13 +2113,29 @@ bool SdlContext::drawToWindows(const std::vector<SDL_Rect>& rects)
- 
- 	for (auto& window : _windows)
- 	{
--		if (!drawToWindow(window.second, drawRects))
-+		if (!drawToWindow(window.second, drawRects, present))
- 			return false;
- 	}
- 
- 	return true;
- }
- 
-+/* RemoteDesk: Jedes SDL_RenderPresent wartet auf den Bildwechsel. Deshalb werden
-+ * alle anstehenden Aktualisierungen zuerst gesammelt und erst danach einmal
-+ * dargestellt. Ohne neue Bildinhalte waere das Darstellen nur eine weitere
-+ * Wartezeit. */
-+bool SdlContext::presentWindows()
-+{
-+	if (!_presentPending)
-+		return true;
-+	_presentPending = false;
-+
-+	for (auto& window : _windows)
-+		window.second.updateSurface();
-+
-+	return true;
-+}
-+
- BOOL SdlContext::desktopResize(rdpContext* context)
- {
- 	rdpGdi* gdi = nullptr;
 diff --git a/client/SDL/SDL3/sdl_context.hpp b/client/SDL/SDL3/sdl_context.hpp
-index 095afa4..590042f 100644
+index 7b56ff8..686e4b0 100644
 --- a/client/SDL/SDL3/sdl_context.hpp
 +++ b/client/SDL/SDL3/sdl_context.hpp
-@@ -114,8 +114,11 @@ class SdlContext
- 	[[nodiscard]] bool updateWindowList();
- 	[[nodiscard]] bool updateWindow(SDL_WindowID id);
- 
--	[[nodiscard]] bool drawToWindows(const std::vector<SDL_Rect>& rects = {});
--	[[nodiscard]] bool drawToWindow(SdlWindow& window, const std::vector<SDL_Rect>& rects = {});
-+	[[nodiscard]] bool drawToWindows(const std::vector<SDL_Rect>& rects = {},
-+	                                 bool present = true);
-+	[[nodiscard]] bool drawToWindow(SdlWindow& window, const std::vector<SDL_Rect>& rects = {},
-+	                                bool present = true);
-+	[[nodiscard]] bool presentWindows();
- 	[[nodiscard]] bool minimizeAllWindows();
- 	[[nodiscard]] int exitCode() const;
- 	[[nodiscard]] SDL_PixelFormat pixelFormat() const;
-@@ -191,6 +194,12 @@ class SdlContext
+@@ -247,6 +247,12 @@ class SdlContext
  	[[nodiscard]] bool handleEvent(const SDL_MouseWheelEvent& ev);
  	[[nodiscard]] bool handleEvent(const SDL_TouchFingerEvent& ev);
  
@@ -871,7 +773,7 @@ index 095afa4..590042f 100644
  	void addOrUpdateDisplay(SDL_DisplayID id);
  	void deleteDisplay(SDL_DisplayID id);
  
-@@ -263,6 +272,18 @@ class SdlContext
+@@ -352,6 +358,16 @@ class SdlContext
  
  	uint32_t _windowWidth = 0;
  	uint32_t _windowHeight = 0;
@@ -885,41 +787,14 @@ index 095afa4..590042f 100644
 +	bool _dragOutArmed = false;
 +	bool _dragOutDone = false;
 +	SDL_WindowID _dragOutWindow = 0;
-+	/* RemoteDesk: gezeichnet, aber noch nicht dargestellt (presentWindows). */
-+	bool _presentPending = false;
  	WinPREvent _windowsCreatedEvent;
  	std::thread _thread;
  	std::vector<COMMAND_LINE_ARGUMENT_A> _args;
-diff --git a/client/SDL/SDL3/sdl_freerdp.cpp b/client/SDL/SDL3/sdl_freerdp.cpp
-index f3eb055..dfb47d7 100644
---- a/client/SDL/SDL3/sdl_freerdp.cpp
-+++ b/client/SDL/SDL3/sdl_freerdp.cpp
-@@ -237,13 +237,19 @@ static void sdl_term_handler([[maybe_unused]] int signum, [[maybe_unused]] const
- 					break;
- 					case SDL_EVENT_USER_UPDATE:
- 					{
-+						/* RemoteDesk: Die Warteschlange wird vollständig geleert und
-+						 * erst am Ende ein einziges Mal dargestellt. Ein Present je
-+						 * Paket würde je Bildaufbau vielfach auf den Bildwechsel
-+						 * warten. */
- 						std::vector<SDL_Rect> rectangles;
- 						do
- 						{
- 							rectangles = sdl->pop();
--							if (!sdl->drawToWindows(rectangles))
-+							if (!sdl->drawToWindows(rectangles, false))
- 								throw ErrorMsg{ -1, windowEvent.type, "sdl->drawToWindows" };
- 						} while (!rectangles.empty());
-+						if (!sdl->presentWindows())
-+							throw ErrorMsg{ -1, windowEvent.type, "sdl->presentWindows" };
- 					}
- 					break;
- 					case SDL_EVENT_USER_CREATE_WINDOWS:
 diff --git a/client/SDL/SDL3/sdl_window.cpp b/client/SDL/SDL3/sdl_window.cpp
-index c6260e7..b1f4475 100644
+index 796d18d..f1eba02 100644
 --- a/client/SDL/SDL3/sdl_window.cpp
 +++ b/client/SDL/SDL3/sdl_window.cpp
-@@ -820,6 +820,7 @@ SdlWindow SdlWindow::createPopup(SDL_Window* parent, const SDL_Rect& rect, bool
+@@ -960,6 +960,7 @@ SdlWindow SdlWindow::createPopup(SDL_Window* parent, const SDL_Rect& rect, bool
  	return SdlWindow{ parent, rect, transparent, tooltip };
  }
  
@@ -927,7 +802,7 @@ index c6260e7..b1f4475 100644
  static SDL_Window* createDummy(SDL_DisplayID id)
  {
  	const auto x = SDL_WINDOWPOS_CENTERED_DISPLAY(id);
-@@ -856,9 +857,16 @@ static SDL_Window* createDummy(SDL_DisplayID id)
+@@ -996,9 +997,16 @@ static SDL_Window* createDummy(SDL_DisplayID id)
  	}
  	return window;
  }
@@ -944,7 +819,7 @@ index c6260e7..b1f4475 100644
  	if (sdl::utils::isWaylandDriver() || sdl::utils::isX11Driver())
  		return queryDisplay(id, forceAsPrimary);
  
-@@ -877,10 +885,16 @@ rdpMonitor SdlWindow::query(SDL_DisplayID id, bool forceAsPrimary)
+@@ -1017,10 +1025,16 @@ rdpMonitor SdlWindow::query(SDL_DisplayID id, bool forceAsPrimary)
  		;
  
  	return query(window.get(), id, forceAsPrimary);
@@ -961,7 +836,7 @@ index c6260e7..b1f4475 100644
  	std::unique_ptr<SDL_Window, void (*)(SDL_Window*)> window(createDummy(id), SDL_DestroyWindow);
  	if (!window)
  		return {};
-@@ -896,6 +910,7 @@ SDL_Rect SdlWindow::rect(SDL_DisplayID id, bool forceAsPrimary)
+@@ -1036,6 +1050,7 @@ SDL_Rect SdlWindow::rect(SDL_DisplayID id, bool forceAsPrimary)
  		;
  
  	return rect(window.get(), forceAsPrimary);
@@ -970,50 +845,104 @@ index c6260e7..b1f4475 100644
  
  bool SdlWindow::tryFallback(bool isFullscreen)
 diff --git a/client/common/client_cliprdr_file.c b/client/common/client_cliprdr_file.c
-index f7b363d..c378bbe 100644
+index 0e10b2d..faf6f92 100644
 --- a/client/common/client_cliprdr_file.c
 +++ b/client/common/client_cliprdr_file.c
-@@ -3101,6 +3101,47 @@ BOOL cliprdr_file_context_set_local_clipboard_data(CliprdrFileContext* file,
+@@ -3325,6 +3325,101 @@ BOOL cliprdr_file_context_set_local_clipboard_data(CliprdrFileContext* file,
  #endif
  }
  
-+char* cliprdr_file_context_download_server_files(CliprdrFileContext* file, const void* data,
-+                                                 size_t size)
-+{
-+	WINPR_ASSERT(file);
-+
 +#if defined(WITH_CLIPRDR_FILE_APPLE)
-+	if (!file->context || !data || !apple_set_server_files(file, data, size))
-+		return nullptr;
++/* RemoteDesk: Immediate drag downloads share the serial queue used by Finder
++ * reads. Never overlap FILECONTENTS requests or revive an outdated offer. */
++typedef struct
++{
++	AppleOffer* offer;
++	const char* directory;
++	char* paths;
++} AppleDragDownload;
 +
-+	char* list = nullptr;
-+	size_t len = 0;
-+	for (size_t x = 0; x < file->apple_top_level_count; x++)
++static BOOL apple_drag_offer_is_current(const AppleOffer* offer)
++{
++	CliprdrFileContext* file = offer->file;
++	EnterCriticalSection(&file->apple_lock);
++	const BOOL current = !file->apple_cancelled && file->context &&
++	                     (offer->generation == file->apple_generation);
++	LeaveCriticalSection(&file->apple_lock);
++	return current;
++}
++
++static BOOL apple_download_for_drag(void* userdata)
++{
++	AppleDragDownload* drag = userdata;
++	AppleOffer* offer = drag->offer;
++	if (!apple_drag_offer_is_current(offer))
++		return FALSE;
++
++	const size_t prefix = strlen(drag->directory) + 1;
++	for (UINT32 x = 0; x < offer->count; x++)
 +	{
-+		char* path = apple_provide_file(file, x);
-+		if (!path)
-+		{
-+			free(list);
-+			return nullptr;
-+		}
++		const char* path = offer->paths[x];
++		if (!path || strchr(path + prefix, '/'))
++			continue;
++		/* The return format is one path per line. Reject control characters
++		 * instead of letting a server supply an additional local path. */
++		if (strchr(path, '\n') || strchr(path, '\r') || !apple_download(offer, x))
++			return FALSE;
 +
 +		char* next = nullptr;
-+		size_t nlen = 0;
-+		const int rc = list ? winpr_asprintf(&next, &nlen, "%s\n%s", list, path)
-+		                    : winpr_asprintf(&next, &nlen, "%s", path);
-+		free(path);
-+		free(list);
++		size_t length = 0;
++		const int rc = drag->paths ? winpr_asprintf(&next, &length, "%s\n%s", drag->paths, path)
++		                           : winpr_asprintf(&next, &length, "%s", path);
 +		if (rc < 0)
-+			return nullptr;
-+		list = next;
-+		len = nlen;
++			return FALSE;
++		free(drag->paths);
++		drag->paths = next;
 +	}
-+	WLog_Print(file->log, WLOG_DEBUG, "downloaded %" PRIuz " server files (%" PRIuz " bytes)",
-+	           file->apple_top_level_count, len);
-+	return list;
++	return drag->paths && apple_drag_offer_is_current(offer);
++}
++#endif
++
++char* cliprdr_file_context_download_server_files(CliprdrFileContext* file,
++                                                 cliprdr_file_context_data_fkt fkt, void* userdata)
++{
++	WINPR_ASSERT(file);
++#if defined(WITH_CLIPRDR_FILE_APPLE)
++	if (!fkt)
++		return nullptr;
++
++	/* Capture before requesting the descriptors, as the normal pasteboard
++	 * path does. A later clipboard generation must not reuse their indices. */
++	EnterCriticalSection(&file->apple_lock);
++	const UINT32 generation = file->apple_generation;
++	const BOOL active = !file->apple_cancelled && file->context;
++	LeaveCriticalSection(&file->apple_lock);
++	if (!active)
++		return nullptr;
++
++	size_t size = 0;
++	const void* data = fkt(userdata, "FileGroupDescriptorW", &size);
++	if (!data || !size)
++		return nullptr;
++	char* directory = cliprdr_file_apple_new_download_dir();
++	if (!directory)
++		return nullptr;
++
++	AppleOffer* offer = apple_offer_new(file, generation, data, size, directory);
++	AppleDragDownload drag = { .offer = offer, .directory = directory, .paths = nullptr };
++	const BOOL rc = offer && cliprdr_file_apple_run_download(apple_download_for_drag, &drag);
++	apple_offer_free(offer);
++	if (!rc)
++	{
++		(void)winpr_RemoveDirectory_RecursiveA(directory);
++		free(drag.paths);
++		drag.paths = nullptr;
++	}
++	free(directory);
++	return drag.paths;
 +#else
-+	WINPR_UNUSED(data);
-+	WINPR_UNUSED(size);
++	WINPR_UNUSED(fkt);
++	WINPR_UNUSED(userdata);
 +	return nullptr;
 +#endif
 +}
@@ -1021,36 +950,84 @@ index f7b363d..c378bbe 100644
  char* cliprdr_file_context_get_local_uri_list(CliprdrFileContext* file, size_t* size)
  {
  	WINPR_ASSERT(file);
+diff --git a/client/common/client_cliprdr_file_apple.h b/client/common/client_cliprdr_file_apple.h
+index c06c247..51ba300 100644
+--- a/client/common/client_cliprdr_file_apple.h
++++ b/client/common/client_cliprdr_file_apple.h
+@@ -71,6 +71,11 @@ extern "C"
+ 	WINPR_ATTR_NODISCARD
+ 	char* cliprdr_file_apple_new_download_dir(void);
+ 
++	/** RemoteDesk: run an immediate download on the same serial queue as Finder
++	 * reads and wait for its result. Do not call from the channel thread. */
++	WINPR_ATTR_NODISCARD
++	BOOL cliprdr_file_apple_run_download(BOOL (*download_fkt)(void*), void* userdata);
++
+ 	/** Stop answering for offered items, wait for a running download to return and remove
+ 	 *  all downloaded files. Must not be called on the download queue. */
+ 	void cliprdr_file_apple_detach(void);
+diff --git a/client/common/client_cliprdr_file_apple.m b/client/common/client_cliprdr_file_apple.m
+index e808958..b362cd0 100644
+--- a/client/common/client_cliprdr_file_apple.m
++++ b/client/common/client_cliprdr_file_apple.m
+@@ -84,6 +84,25 @@ static NSOperationQueue *download_queue(void)
+ 	return queue;
+ }
+ 
++/* RemoteDesk: keep immediate drag downloads serialized with file presenters. */
++BOOL cliprdr_file_apple_run_download(BOOL (*download_fkt)(void*), void* userdata)
++{
++	if (!download_fkt)
++		return FALSE;
++	@autoreleasepool
++	{
++		NSOperationQueue *queue = download_queue();
++		if ([NSOperationQueue currentQueue] == queue)
++			return download_fkt(userdata);
++		__block BOOL result = FALSE;
++		NSBlockOperation *operation = [NSBlockOperation blockOperationWithBlock:^{
++			result = download_fkt(userdata);
++		}];
++		[queue addOperations:@[operation] waitUntilFinished:YES];
++		return result;
++	}
++}
++
+ /* Remove downloaded files as a coordinated writer: it waits for an application that still
+  * reads them, e.g. the Finder copying a file that was just downloaded. */
+ static void remove_path(NSString *path)
 diff --git a/include/freerdp/client/client_cliprdr_file.h b/include/freerdp/client/client_cliprdr_file.h
-index 016ac14..9238975 100644
+index 016ac14..61f8ef9 100644
 --- a/include/freerdp/client/client_cliprdr_file.h
 +++ b/include/freerdp/client/client_cliprdr_file.h
-@@ -168,6 +168,23 @@ extern "C"
+@@ -168,6 +168,25 @@ extern "C"
  	FREERDP_API char* cliprdr_file_context_get_local_uri_list(CliprdrFileContext* file,
  	                                                          size_t* size);
  
 +	/** \brief RemoteDesk: downloads all server files of a FileGroupDescriptorW list now
 +	 *
 +	 * Used to drag files out of the session: macOS needs finished local files when the
-+	 * drag starts. Blocks until all contents arrived, call it from the main thread.
++	 * drag starts. Captures the clipboard generation before requesting descriptors and
++	 * downloads on the serial macOS file queue. Call from the main thread without
++	 * holding channel locks; never call from the channel thread.
 +	 *
 +	 * \param file the file context
-+	 * \param data the raw FileGroupDescriptorW data of the server
-+	 * \param size the length of \b data
++	 * \param fkt returns the raw FileGroupDescriptorW data on the calling thread
++	 * \param userdata passed to \b fkt
 +	 *
 +	 * \return the local paths of the top level entries, one per line, or \b nullptr.
 +	 * Free with free().
 +	 */
 +	WINPR_ATTR_MALLOC(free, 1)
 +	WINPR_ATTR_NODISCARD
-+	FREERDP_API char* cliprdr_file_context_download_server_files(CliprdrFileContext* file,
-+	                                                             const void* data, size_t size);
++	FREERDP_API char* cliprdr_file_context_download_server_files(
++	    CliprdrFileContext* file, cliprdr_file_context_data_fkt fkt, void* userdata);
 +
  #ifdef __cplusplus
  }
  #endif
 diff --git a/scripts/bundle-mac-os.sh b/scripts/bundle-mac-os.sh
-index 6a83cb3..5ea18b7 100755
+index 7663de1..b8a2ed8 100755
 --- a/scripts/bundle-mac-os.sh
 +++ b/scripts/bundle-mac-os.sh
 @@ -125,6 +125,8 @@ echo "build target [$DEPLOYMENT_TARGET]"
@@ -1062,7 +1039,7 @@ index 6a83cb3..5ea18b7 100755
   	-DWITH_MANPAGES=OFF \
  	-DBUILD_SHARED_LIBS=ON \
  	-DCMAKE_OSX_ARCHITECTURES=$CMAKE_ARCHS \
-@@ -159,6 +161,16 @@ then
+@@ -165,6 +167,16 @@ then
        git clone --depth 1 -b v2.0.3 https://github.com/mstorsjo/fdk-aac.git
      fi
  
@@ -1079,3 +1056,16 @@ index 6a83cb3..5ea18b7 100755
      if [ -d $INSTALL ]; then
        rm -rf $INSTALL
      fi
+@@ -214,9 +226,9 @@ then
+     cd openssl
+ 
+     NPROC=$(sysctl -n hw.ncpu)
+-    CFLAGS=$OSSL_FLAGS LDFLAGS=$OSSL_FLAGS $SRC/openssl/config --prefix=$INSTALL --libdir=lib no-asm no-tests no-docs no-apps zlib
+-    CFLAGS=$OSSL_FLAGS LDFLAGS=$OSSL_FLAGS make -j $NPROC build_sw
+-    CFLAGS=$OSSL_FLAGS LDFLAGS=$OSSL_FLAGS make -j $NPROC install_sw
++    CFLAGS=$OSSL_FLAGS LDFLAGS="$OSSL_FLAGS -Wl,-headerpad_max_install_names" $SRC/openssl/config --prefix=$INSTALL --libdir=lib no-asm no-tests no-docs no-apps zlib
++    CFLAGS=$OSSL_FLAGS LDFLAGS="$OSSL_FLAGS -Wl,-headerpad_max_install_names" make -j $NPROC build_sw
++    CFLAGS=$OSSL_FLAGS LDFLAGS="$OSSL_FLAGS -Wl,-headerpad_max_install_names" make -j $NPROC install_sw
+ 
+     cd $BUILD
+ 

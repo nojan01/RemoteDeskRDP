@@ -5,7 +5,7 @@ greifen ein, beide liegen in `scripts/patches/`:
 
 | Patch | Ziel | Dateien |
 |---|---|---|
-| `freerdp-3.33.1-macos-client.patch` | FreeRDP, Tag `3.33.1` | 13 |
+| `freerdp-3.34.2-macos-client.patch` | FreeRDP, Tag `3.34.2` | 14 |
 | `sdl-3.2.28-clipboard-poll.patch` | SDL, Tag `release-3.2.28` | 2 |
 
 `scripts/build-freerdp-backend.sh` setzt die betroffenen Dateien zuerst per
@@ -20,12 +20,13 @@ Die Patchköpfe selbst gliedern nach Thema. Dieses Dokument gliedert nach
 
 ---
 
-## Teil A — FreeRDP 3.33.1
+## Teil A — FreeRDP 3.34.2
 
-### `scripts/bundle-mac-os.sh` (+12 Zeilen)
+### `scripts/bundle-mac-os.sh` (18 Zeilen)
 
 **Was:** Ergänzt `-DWITH_CLIENT_MAC=ON` und `-DWITH_RDPEUDP=ON` in den
-CMake-Argumenten und wendet nach dem Klonen der Abhängigkeiten den SDL-Patch
+CMake-Argumenten, linkt OpenSSL mit `-headerpad_max_install_names` und wendet
+nach dem Klonen der Abhängigkeiten den SDL-Patch
 aus `REMOTEDESK_SDL_PATCH` an.
 
 **Warum:** Das Bundling-Skript baut den nativen Cocoa-Client nicht mit. Ohne
@@ -66,54 +67,48 @@ braucht eine sichtbare Deklaration.
 Kommandozeilen-Client `setScrollOffset:y:w:h:` nie auf, weshalb Skalierung und
 Mauskoordinaten ohne diese Nachführung toter Code blieben.
 
-### `client/Mac/CMakeLists.txt` (2 Zeilen)
+### `client/Mac/CMakeLists.txt` (4 Zeilen)
 
-**Was:** Übersetzt `client/common/oauth2.c` in der Cocoa-Bibliothek mit.
+**Was:** Übersetzt `client/common/client.c` nicht mehr ein zweites Mal in
+`MacFreeRDP-library`, sondern verwendet die öffentlichen Funktionen aus
+`freerdp-client`.
 
-**Warum:** Fehler in FreeRDP 3.33 (auch auf `master`): Die Bibliothek
-übersetzt `client/common/client.c` selbst, das `freerdp_oauth2_*` aufruft. Diese
-Funktionen exportiert `libfreerdp-client3` nicht, also scheitert das Linken von
-`MacFreeRDP` ohne diese Zeile.
+**Warum:** Die doppelte Übersetzung verweist auf versteckte interne
+OAuth-/RAIL-Helfer. Seit 3.34 genügt es deshalb nicht mehr, nur `oauth2.c`
+hinzuzufügen; die gemeinsamen Funktionen sollen aus derselben Bibliothek stammen.
 
-### `client/SDL/SDL3/sdl_freerdp.cpp` (8 Zeilen)
+### Renderpfad aus Upstream (kein eigener Patch mehr)
 
-**Was:** Die Bildschleife leert die Warteschlange erst vollständig
-(`drawToWindows(rects, false)`) und stellt danach genau einmal dar
-(`presentWindows()`).
+FreeRDP 3.34.2 sammelt im Ereignis `SDL_EVENT_USER_UPDATE` alle ausstehenden
+Rechtecke und ruft danach einmal `drawToWindows()` auf. Unser früherer
+`presentWindows()`-/`present`-Schalter entfällt vollständig. Dadurch bleiben
+das neue Diagnose-Overlay und die Renderer-Ereignisse unverändert erhalten.
+`client/SDL/SDL3/sdl_freerdp.cpp` wird nicht mehr gepatcht.
 
-**Warum:** Ohne die Änderung stellt der Client je eingegangenem
-Aktualisierungspaket ein Bild dar. Jedes `SDL_RenderPresent` wartet auf den
-Bildwechsel des Monitors — ein Bildaufbau aus zwanzig Paketen kostet zwanzig
-Wartezyklen. Gemessen (mit 3.26.0) sank die Renderlast im Hauptthread von 47 auf
-1 Prozent.
+### `client/SDL/SDL3/sdl_context.cpp` (+220 Zeilen)
 
-### `client/SDL/SDL3/sdl_context.cpp` (rund 250 Zeilen)
+**Was:** Zwei Bereiche.
 
-**Was:** Drei Bereiche.
-
-1. `drawToWindow`/`drawToWindows` bekommen einen Schalter, ob dargestellt
-   werden soll; `presentWindows()` kommt hinzu (Gegenstück zur Änderung in
-   `sdl_freerdp.cpp`).
-2. `handleEvent(SDL_DropEvent)` sammelt abgelegte Dateien, statt sie zu
+1. `handleEvent(SDL_DropEvent)` sammelt abgelegte Dateien, statt sie zu
    verwerfen, und übergibt sie beim Loslassen an den Zwischenablage-Pfad
    (`finishDrop`).
-3. Die Maus-Ereignisse erkennen das Herausziehen aus dem Fenster
+2. Die Maus-Ereignisse erkennen das Herausziehen aus dem Fenster
    (`startDragOut`): gedrückte linke Maustaste, gedrückte Wahltaste und ein
    Zeiger außerhalb des Fensters. Bei RemoteApp-Sitzungen bleibt das aus.
 
 **Warum:** RDP hat keinen Kanal für Ziehen und Fallenlassen — die Kanalliste
 kennt nur `cliprdr` und `rdpdr`. Der einzige Weg führt über die Zwischenablage.
 Die Koordinatenumrechnung muss dieselbe Kette nehmen wie echte Mausereignisse
-(`eventToPixelCoordinates`, `removeLocalScaling`, `applyMonitorOffset`), sonst
+(`screenToRdp`), sonst
 zeigt der Gastzeiger bei skalierten Fenstern woandershin. Die Wahltaste ist
 bewusst verlangt, sonst löste jedes Herausfahren mit gedrückter Taste — etwa
 beim Markieren von Text — den Vorgang aus.
 
-### `client/SDL/SDL3/sdl_context.hpp` (25 Zeilen)
+### `client/SDL/SDL3/sdl_context.hpp` (+16 Zeilen)
 
 **Was:** Deklarationen zu den obigen Änderungen in `class SdlContext`.
 
-**Warum:** Neue Methoden und Zustandsfelder für Darstellung und Ziehvorgang.
+**Warum:** Neue Methoden und Zustandsfelder für den Ziehvorgang.
 
 ### `client/SDL/SDL3/sdl_window.cpp` (+15 Zeilen)
 
@@ -157,11 +152,23 @@ Antworten des Servers nicht mehr annehmen.
 
 **Was:** Neue Funktion `cliprdr_file_context_download_server_files()`.
 
-**Warum:** macOS braucht zu Beginn eines Ziehvorgangs fertige Dateien. FreeRDP
-holt Serverdateien seit 3.33 erst beim Einfügen ab. Die neue Funktion nutzt
-dieselben Bausteine (`apple_set_server_files`, `apple_provide_file`), lädt aber
-sofort alles herunter und liefert die Pfade zeilenweise — Windows-Dateinamen
-können keinen Zeilenumbruch enthalten.
+**Warum:** macOS braucht zu Beginn eines Ziehvorgangs fertige Dateien. Der
+Helfer erfasst die Clipboard-Generation vor der Dateiliste und verwendet das
+neue `AppleOffer` aus Upstream. Download und Pfadprüfung bleiben unverändert
+bei den Upstream-Helfern. Ein Wechsel der Clipboard-Generation, ein Abbruch
+oder ein unvollständiger Download liefert keine Dateiliste; die temporären
+Dateien werden entfernt. Zeilenumbrüche in zurückgegebenen Pfaden werden
+abgewiesen, weil das Rückgabeformat einen Pfad je Zeile verwendet.
+
+### `client/common/client_cliprdr_file_apple.h` und `.m` (+24 Zeilen)
+
+**Was:** Ein synchroner Helfer führt den sofortigen Download auf derselben
+seriellen `NSOperationQueue` wie Finder-Lesezugriffe aus.
+
+**Warum:** Der Dateikontext hat genau eine ausstehende FILECONTENTS-Anfrage.
+Ohne Serialisierung könnten ein Dateiziehvorgang und ein Finder-Lesezugriff
+ihre Antworten vertauschen. Die bestehende Abbruchlogik wartet ebenfalls auf
+diese Warteschlange, bevor sie den Kanal freigibt.
 
 ### `include/freerdp/client/client_cliprdr_file.h` (+17 Zeilen)
 
@@ -243,20 +250,20 @@ Umfang laut `git diff --stat` in beiden Quellbäumen:
 
 | Datei | Umfang | Grund in einem Satz |
 |---|---|---|
-| **FreeRDP** | **+619 / −15** | |
-| `scripts/bundle-mac-os.sh` | +12 | Cocoa-Client und UDP mitbauen, SDL-Patch anwenden |
+| **FreeRDP** | **+649 / −11** | |
+| `scripts/bundle-mac-os.sh` | 18 | Cocoa-Client, UDP und portable OpenSSL-Pfade; SDL-Patch |
 | `client/Mac/cli/MainMenu.xib` | 3 | Fenster war auf 1024×768 festgenagelt |
 | `client/Mac/cli/AppDelegate.h` | +1 | Deklaration zu `mac_set_view_size` |
 | `client/Mac/cli/AppDelegate.m` | 40 | Ansicht wuchs nicht mit dem Fenster mit |
-| `client/Mac/CMakeLists.txt` | 2 | Cocoa-Client ließ sich nicht linken |
-| `client/SDL/SDL3/sdl_freerdp.cpp` | 8 | Ein Present je Paket → Renderlast 47 % |
-| `client/SDL/SDL3/sdl_context.cpp` | 248 | Darstellung entkoppeln; Ablegen und Herausziehen |
-| `client/SDL/SDL3/sdl_context.hpp` | 25 | Deklarationen dazu |
+| `client/Mac/CMakeLists.txt` | 4 | Cocoa-Client ließ sich nicht linken |
+| `client/SDL/SDL3/sdl_context.cpp` | +214 | Ablegen und Herausziehen |
+| `client/SDL/SDL3/sdl_context.hpp` | +16 | Deklarationen dazu |
 | `client/SDL/SDL3/sdl_window.cpp` | +15 | Monitore ohne Vollbild-Probefenster vermessen |
-| `client/SDL/SDL3/sdl_clip.cpp` | 191 | Ziehen und Fallenlassen in beide Richtungen |
+| `client/SDL/SDL3/sdl_clip.cpp` | 180 | Ziehen und Fallenlassen in beide Richtungen |
 | `client/SDL/SDL3/sdl_clip.hpp` | +31 | Deklarationen dazu |
-| `client/common/client_cliprdr_file.c` | +41 | Serverdateien sofort herunterladen |
-| `include/freerdp/client/client_cliprdr_file.h` | +17 | Deklaration dazu |
+| `client/common/client_cliprdr_file.c` | +95 | Serverdateien sofort herunterladen |
+| `client/common/client_cliprdr_file_apple.h` und `.m` | +24 | Sofortige Downloads mit Finder serialisieren |
+| `include/freerdp/client/client_cliprdr_file.h` | +19 | Deklaration dazu |
 | **SDL** | **+127 / −1** | |
 | `src/video/cocoa/SDL_cocoaevents.m` | 33 | Zwischenablage abgleichen; Geisterfenster ausblenden |
 | `src/video/cocoa/SDL_cocoawindow.m` | +95 | Ziehvorgang starten (SDL kann das nicht) |
@@ -266,11 +273,30 @@ Umfang laut `git diff --stat` in beiden Quellbäumen:
 Bis auf den Linkfehler in `client/Mac/CMakeLists.txt` sind alle verbliebenen
 Änderungen **Anpassungen für RemoteDesk**: Funktionen, die FreeRDP und SDL auf
 macOS nicht anbieten (Ziehen und Fallenlassen), oder Verhalten, das für diesen
-Anwendungsfall nicht taugt (Fenstergröße, Renderpfad, Monitorvermessung,
+Anwendungsfall nicht taugt (Fenstergröße, Monitorvermessung,
 Abgleich der Zwischenablage). Die früheren Fehlerbehebungen sind mit 3.33
 upstream erledigt.
 
+### Entfallen gegenüber 3.33.1
+
+Der eigene Renderpatch ist durch den Upstream-Pfad ersetzt. Die übrigen
+Anpassungen wurden gegen den unveränderten Tag 3.34.2 neu erzeugt. Insbesondere
+bleiben die neuen Prüfungen bei Clipboard-Formaten, die Änderungen an der
+Monitoranordnung sowie die Dialog- und UDP-Korrekturen von FreeRDP erhalten.
+
 ## Pflege
+
+Native Regressionstests nach dem Backend-Bau:
+
+```bash
+bash scripts/test-freerdp-backend.sh
+```
+
+Sie prüfen die Upstream-Tests für Eingabe, Monitoranordnung und Clipboard-Formate
+sowie den eigenen macOS-Downloadpfad mit einem simulierten Clipboard-Kanal:
+Dateien und Verzeichnisse, Unicode, geänderte Clipboard-Generationen,
+fehlgeschlagene Downloads und unsichere Dateinamen. Die Benutzer-Zwischenablage
+wird dabei nicht gelesen oder verändert.
 
 Die **Patchdateien sind die maßgebliche Quelle**, nicht die Arbeitskopien in
 `.build/`. Jeder Bau setzt die betroffenen Dateien per `git checkout --` zurück
@@ -281,10 +307,10 @@ Patch nach einer Änderung neu erzeugen (Prosakopf erhalten, Diff neu):
 
 ```bash
 cd .build/freerdp/FreeRDP
-sed '/^diff --git/,$d' ../../../scripts/patches/freerdp-3.33.1-macos-client.patch > /tmp/head.txt
+sed '/^diff --git/,$d' ../../../scripts/patches/freerdp-3.34.2-macos-client.patch > /tmp/head.txt
 git diff -- $(git diff --name-only) > /tmp/diff.patch
 cat /tmp/head.txt /tmp/diff.patch \
-  > ../../../scripts/patches/freerdp-3.33.1-macos-client.patch
+  > ../../../scripts/patches/freerdp-3.34.2-macos-client.patch
 ```
 
 Vor dem Bau immer `git apply --check` laufen lassen — ein Patch, der nicht mehr

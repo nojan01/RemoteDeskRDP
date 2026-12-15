@@ -1,4 +1,4 @@
-import { access, readdir } from "node:fs/promises";
+import { access, readFile, readdir } from "node:fs/promises";
 import { constants } from "node:fs";
 import { execFile } from "node:child_process";
 import { join, resolve } from "node:path";
@@ -32,6 +32,28 @@ if (missing.length > 0) {
       "Run `npm run build:rdp-backend` before packaging RemoteDeskRDP.",
   );
   process.exitCode = 1;
+} else {
+  // Prüft den ausführbaren Client statt nur Dateinamen: Ein altes Backend darf
+  // nicht versehentlich als neues Release mit deaktiviertem UDP/VideoToolbox
+  // ausgeliefert werden. /version und /buildconfig bauen keine Verbindung auf.
+  try {
+    const metadata = await readFile(resolve("scripts/MacFreeRDP-Info.plist"), "utf8");
+    const expectedVersion = metadata.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1];
+    if (!expectedVersion) throw new Error("FreeRDP version is missing from MacFreeRDP-Info.plist");
+    const client = resolve(root, "MacOS/sdl-freerdp");
+    const { stdout: version } = await run(client, ["/version"], { timeout: 10000 });
+    if (!new RegExp(`\\b${expectedVersion.replaceAll(".", "\\.")}(?=\\s|$|[-(])`).test(version)) {
+      throw new Error(`Expected FreeRDP ${expectedVersion}, received: ${version.trim()}`);
+    }
+    const { stdout: config } = await run(client, ["/buildconfig"], { timeout: 10000 });
+    for (const feature of ["WITH_RDPEUDP", "WITH_APPLE_VIDEOTOOLBOX", "WITH_CLIPRDR_FILE_APPLE"]) {
+      if (!config.includes(`${feature}=ON`)) throw new Error(`Required FreeRDP feature is disabled: ${feature}`);
+    }
+    console.log(`FreeRDP ${expectedVersion}: UDP, VideoToolbox and macOS file clipboard enabled.`);
+  } catch (error) {
+    console.error(`The bundled FreeRDP client failed verification: ${error.message}`);
+    process.exitCode = 1;
+  }
 }
 
 // A backend that still links against Homebrew or XQuartz works on the build

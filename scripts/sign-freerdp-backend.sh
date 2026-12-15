@@ -40,8 +40,8 @@ echo "Backend:    ${backend_app}"
 # Symlinks aufloesen, bevor signiert wird.
 #
 # Tauri kopiert `resources/` ohne Symlinks: aus `libfreerdp-client3.3.dylib ->
-# libfreerdp-client3.3.33.1.dylib` wird eine zweite echte Datei. Deren
-# Install-Name lautet weiter `libfreerdp-client3.3.33.1.dylib`. dyld verlangt
+# libfreerdp-client3.3.34.2.dylib` wird eine zweite echte Datei. Deren
+# Install-Name lautet weiter `libfreerdp-client3.3.34.2.dylib`. dyld verlangt
 # bei Hardened Runtime aber, dass der Dateiname zum angefragten Namen passt,
 # und bricht mit "Library missing" (SIGABRT beim Start) ab.
 #
@@ -80,11 +80,12 @@ if [ "${#link_names[@]}" -gt 0 ]; then
       done
     done < <(otool -L "${file}" | tail -n +2 | awk '{ print $1 }' | grep '/' | sort -u)
     if [ "${#changes[@]}" -gt 0 ]; then
-      install_name_tool "${changes[@]}" "${file}" 2>/dev/null
+      install_name_tool "${changes[@]}" "${file}"
     fi
   done < <(
     find "${backend_app}" -type f -print0 \
     | xargs -0 file 2>/dev/null \
+    | sed 's/ (for architecture [^)]*)//' \
     | grep 'Mach-O' \
     | cut -d: -f1 \
     | sort -u
@@ -104,10 +105,18 @@ while IFS= read -r dep; do
 done < <(
   find "${backend_app}" -type f -print0 \
   | xargs -0 file 2>/dev/null \
+  | sed 's/ (for architecture [^)]*)//' \
   | grep 'Mach-O' \
   | cut -d: -f1 \
   | sort -u \
-  | while IFS= read -r f; do otool -L "${f}" | tail -n +2 | awk '{ print $1 }'; done \
+  | while IFS= read -r f; do
+      # LC_ID_DYLIB ist die Kennung der Datei selbst, keine Abhaengigkeit.
+      # Plugins unter freerdp3/proxy muessen deshalb nicht im Wurzelordner liegen.
+      otool -l "${f}" | awk '
+        $1 == "cmd" { dependency = ($2 ~ /^LC_.*DYLIB$/ && $2 != "LC_ID_DYLIB") }
+        dependency && $1 == "name" { print $2; dependency = 0 }
+      '
+    done \
   | grep '^@rpath/' \
   | sort -u
 )
