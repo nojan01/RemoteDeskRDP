@@ -12,13 +12,13 @@ unter `resources/licenses/`.
 
 | Komponente | Version | Lizenz | Zweck |
 |---|---|---|---|
-| FreeRDP | 3.33.1 | Apache-2.0 | RDP-Protokoll |
+| FreeRDP | 3.34.2 | Apache-2.0 | RDP-Protokoll |
 | OpenSSL | 3 | Apache-2.0 | Verschlüsselung |
 | FFmpeg | 8.0.1 | **LGPL-2.1-or-later** | Bildskalierung |
 | libusb | 1.0.29 | **LGPL-2.1-or-later** | USB-Weiterleitung |
 | SDL | 3.2.28 | zlib | Fenster, Eingabe, Darstellung |
 | SDL_image, SDL_ttf | 3 | zlib | Bilder, Schriften |
-| zlib | 1.4.1.1 | zlib | Datenkomprimierung |
+| zlib | 1.3.1.2 | zlib | Datenkomprimierung |
 | OpenH264 | master | BSD-2-Clause | H.264-Videokodierung |
 | Opus | — | BSD-3-Clause | Audiokodierung |
 | uriparser | — | BSD-3-Clause | URI-Auswertung |
@@ -109,7 +109,7 @@ Versionsnummer benannt und unverändert bei den jeweiligen Projekten erhältlich
 ### Apache-2.0 verlangt, geänderte Dateien zu kennzeichnen
 
 Ziffer 4(b) der Apache-2.0-Lizenz verlangt, dass geänderte Dateien einen
-deutlichen Hinweis tragen. RemoteDeskRDP verändert FreeRDP in 13 Dateien und SDL
-in 3 Dateien; sie sind einzeln in
+deutlichen Hinweis tragen. RemoteDeskRDP verändert FreeRDP in 14 Dateien und SDL
+in 2 Dateien; sie sind einzeln in
 [docs/FREERDP_PATCHES.md](docs/FREERDP_PATCHES.md) und im Lizenzfenster
 der Anwendung aufgeführt.
