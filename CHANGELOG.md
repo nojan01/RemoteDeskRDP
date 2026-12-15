@@ -2,6 +2,10 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.23 – 2026-12-15
+
+- Die untere Bedienleiste bleibt auch bei vielen Profilen sichtbar. Die Profilliste scrollt separat. Bei schmalen Fenstern wechseln die Schaltflächen bei Bedarf in die nächste Zeile.
+
 ## 0.7.22 – 2026-12-15
 
 - FreeRDP auf 3.34.2 aktualisiert: Korrekturen für Anmeldedialoge auf macOS,
