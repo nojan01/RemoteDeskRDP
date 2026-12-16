@@ -2,6 +2,10 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.24 – 2026-12-16
+
+- Ton bei älteren xrdp-Servern korrigiert. Ein nicht unterstützter MP3-Eintrag verhindert die Wiedergabe über PCM nicht mehr.
+
 ## 0.7.23 – 2026-12-15
 
 - Die untere Bedienleiste bleibt auch bei vielen Profilen sichtbar. Die Profilliste scrollt separat. Bei schmalen Fenstern wechseln die Schaltflächen bei Bedarf in die nächste Zeile.
