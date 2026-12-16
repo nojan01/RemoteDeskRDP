@@ -64,7 +64,7 @@ fi
   # Our patch fixes all of these.
   # Reset the patched files first so a partially reverted tree cannot silently
   # produce an unpatched backend.
-  git checkout -- scripts/bundle-mac-os.sh \
+  git checkout -- channels/rdpsnd/client/rdpsnd_main.c scripts/bundle-mac-os.sh \
     client/Mac/CMakeLists.txt \
     client/Mac/cli/AppDelegate.h client/Mac/cli/AppDelegate.m client/Mac/cli/MainMenu.xib \
     client/SDL/SDL3/sdl_context.cpp client/SDL/SDL3/sdl_context.hpp \

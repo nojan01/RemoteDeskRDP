@@ -1069,3 +1069,39 @@ index 7663de1..b8a2ed8 100755
  
      cd $BUILD
  
+diff --git a/channels/rdpsnd/client/rdpsnd_main.c b/channels/rdpsnd/client/rdpsnd_main.c
+index e6758c7..9c96790 100644
+--- a/channels/rdpsnd/client/rdpsnd_main.c
++++ b/channels/rdpsnd/client/rdpsnd_main.c
+@@ -323,14 +323,29 @@ static UINT rdpsnd_recv_server_audio_formats_pdu(rdpsndPlugin* rdpsnd, wStream*
+ 		if (!rdpsnd->ServerFormats)
+ 			return CHANNEL_RC_NO_MEMORY;
+ 
+-		rdpsnd->NumberOfServerFormats = wNumberOfFormats;
++		rdpsnd->NumberOfServerFormats = 0;
+ 
+ 		for (UINT16 index = 0; index < wNumberOfFormats; index++)
+ 		{
+-			AUDIO_FORMAT* format = &rdpsnd->ServerFormats[index];
++			/* Older xrdp advertises MP3 with zero bits per sample alongside PCM.
++			 * Skip this unsupported descriptor without relaxing codec validation. */
++			if (Stream_GetRemainingLength(s) < 18)
++				goto out_fail;
++			const BYTE* header = Stream_ConstPointer(s);
++			if ((header[0] == WAVE_FORMAT_MPEGLAYER3) && (header[1] == 0) &&
++			    (header[14] == 0) && (header[15] == 0))
++			{
++				const size_t length = 18u + header[16] + 256u * header[17];
++				if (Stream_GetRemainingLength(s) < length)
++					goto out_fail;
++				Stream_Seek(s, length);
++				continue;
++			}
++			AUDIO_FORMAT* format = &rdpsnd->ServerFormats[rdpsnd->NumberOfServerFormats];
+ 
+ 			if (!audio_format_read(s, format))
+ 				goto out_fail;
++			rdpsnd->NumberOfServerFormats++;
+ 		}
+ 	}
+ 

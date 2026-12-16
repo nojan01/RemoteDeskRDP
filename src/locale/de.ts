@@ -328,9 +328,9 @@ export const de: Record<string, string> = {
 
   "license.freerdp.h": "Geänderte Dateien in FreeRDP und SDL",
   "license.freerdp.body":
-    "<p>Die Apache-2.0-Lizenz verlangt, geänderte Dateien kenntlich zu machen. RemoteDeskRDP verändert FreeRDP 3.34.2 in <b>14 Dateien</b> und SDL 3.2.28 in <b>2 Dateien</b>:</p>" +
+    "<p>Die Apache-2.0-Lizenz verlangt, geänderte Dateien kenntlich zu machen. RemoteDeskRDP verändert FreeRDP 3.34.2 in <b>15 Dateien</b> und SDL 3.2.28 in <b>2 Dateien</b>:</p>" +
     "<p><b>FreeRDP 3.34.2</b></p>" +
-    "<ul><li><code>scripts/bundle-mac-os.sh</code> – baut zusätzlich den Cocoa-Client und die UDP-Übertragung mit und wendet den SDL-Patch an.</li>" +
+    "<ul><li><code>channels/rdpsnd/client/rdpsnd_main.c</code> – überspringt nicht unterstützte MP3-Einträge von xrdp.</li><li><code>scripts/bundle-mac-os.sh</code> – baut zusätzlich den Cocoa-Client und die UDP-Übertragung mit und wendet den SDL-Patch an.</li>" +
     "<li><code>client/Mac/cli/MainMenu.xib</code> – hebt die feste Fenstergröße von 1024 × 768 auf.</li>" +
     "<li><code>client/Mac/cli/AppDelegate.h</code> – Deklaration zu <code>mac_set_view_size</code>.</li>" +
     "<li><code>client/Mac/cli/AppDelegate.m</code> – lässt die Sitzungsansicht mit dem Fenster mitwachsen.</li>" +

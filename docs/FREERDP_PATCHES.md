@@ -5,7 +5,7 @@ greifen ein, beide liegen in `scripts/patches/`:
 
 | Patch | Ziel | Dateien |
 |---|---|---|
-| `freerdp-3.34.2-macos-client.patch` | FreeRDP, Tag `3.34.2` | 14 |
+| `freerdp-3.34.2-macos-client.patch` | FreeRDP, Tag `3.34.2` | 15 |
 | `sdl-3.2.28-clipboard-poll.patch` | SDL, Tag `release-3.2.28` | 2 |
 
 `scripts/build-freerdp-backend.sh` setzt die betroffenen Dateien zuerst per
@@ -21,6 +21,10 @@ Die Patchköpfe selbst gliedern nach Thema. Dieses Dokument gliedert nach
 ---
 
 ## Teil A — FreeRDP 3.34.2
+
+### `channels/rdpsnd/client/rdpsnd_main.c`
+
+Ton bei älteren xrdp-Servern korrigiert. Ein nicht unterstützter MP3-Eintrag verhindert die Wiedergabe über PCM nicht mehr. Der Client prüft die Länge vor dem Überspringen und behält die Reihenfolge der gültigen Formate bei.
 
 ### `scripts/bundle-mac-os.sh` (18 Zeilen)
 
@@ -250,7 +254,8 @@ Umfang laut `git diff --stat` in beiden Quellbäumen:
 
 | Datei | Umfang | Grund in einem Satz |
 |---|---|---|
-| **FreeRDP** | **+649 / −11** | |
+| **FreeRDP** | **+666 / −13** | |
+| `channels/rdpsnd/client/rdpsnd_main.c` | +17 / −2 | PCM trotz inkompatiblem MP3-Angebot von xrdp erhalten |
 | `scripts/bundle-mac-os.sh` | 18 | Cocoa-Client, UDP und portable OpenSSL-Pfade; SDL-Patch |
 | `client/Mac/cli/MainMenu.xib` | 3 | Fenster war auf 1024×768 festgenagelt |
 | `client/Mac/cli/AppDelegate.h` | +1 | Deklaration zu `mac_set_view_size` |
