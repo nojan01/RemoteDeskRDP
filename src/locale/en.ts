@@ -97,6 +97,15 @@ export const en: Record<string, string> = {
   "field.passwordNote": "Never stored in the profile or passed as a process argument.",
   "protocol.rustdesk": "RustDesk (external app)",
   "field.rustdeskId": "RustDesk ID",
+  "vm.console": "VRDE console (host RDP profile)",
+  "vm.guest": "Switch automatically via guest SSH port",
+  "vm.manual": "Switch when the console closes",
+  "vm.instructions": "Enter the passphrase in the console. With a guest profile the app checks the TCP port for up to 15 minutes without signing in. The port must only open after unlock. If already open, the console is skipped.",
+  "vm.delay": "Delay before RustDesk after console exit (0–600 seconds)",
+  "vm.unlock": "Waiting for VRDE unlock…",
+  "err.vmConsole": "Check console RDP and guest SSH profiles.",
+  "err.vmBusy": "This console is already in use.",
+  "err.vmClosed": "Console exited or timed out. RustDesk was not started.",
   "vm.title": "Start VM before connecting",
   "vm.host": "VirtualBox host SSH profile",
   "vm.off": "Off",
@@ -320,7 +329,7 @@ export const en: Record<string, string> = {
     "<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>",
 
   "license.rustdesk.h": "RustDesk 1.5.5 – License AGPL-3.0",
-  "license.rustdesk.body": "<p>© RustDesk contributors. Optional, separate, unmodified application. License in Resources/resources/licenses/RustDesk-AGPL.txt inside the app. Source</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.29/rustdesk-1.5.5-source.tar.gz</p>",
+  "license.rustdesk.body": "<p>© RustDesk contributors. Optional, separate, unmodified application. License in Resources/resources/licenses/RustDesk-AGPL.txt inside the app. Source</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.30/rustdesk-1.5.5-source.tar.gz</p>",
   "license.modules.h": "Modules used and their licences",
   "license.modules.body":
     "<p>RemoteDeskRDP ships the following third-party components. The full licence text of each project is authoritative.</p>" +

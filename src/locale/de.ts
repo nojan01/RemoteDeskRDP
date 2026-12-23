@@ -98,6 +98,15 @@ export const de: Record<string, string> = {
   "field.passwordNote": "Wird niemals im Profil oder als Prozessargument gespeichert.",
   "protocol.rustdesk": "RustDesk (externe App)",
   "field.rustdeskId": "RustDesk-ID",
+  "vm.console": "VRDE-Konsole (RDP-Profil des Hosts)",
+  "vm.guest": "Automatischer Wechsel über SSH-Port des Gasts",
+  "vm.manual": "Beim Schließen der Konsole wechseln",
+  "vm.instructions": "Passphrase direkt in der Konsole eingeben. Mit Gastprofil prüft die App bis zu 15 Minuten den TCP-Port ohne Anmeldung. Er muss erst nach dem Entsperren erreichbar sein. Ist er bereits offen, entfällt die Konsole.",
+  "vm.delay": "Wartezeit vor RustDesk nach Konsolenende (0–600 Sekunden)",
+  "vm.unlock": "Warte auf Entsperrung über VRDE …",
+  "err.vmConsole": "RDP-Konsole und SSH-Gastprofil prüfen.",
+  "err.vmBusy": "Diese Konsole wird bereits verwendet.",
+  "err.vmClosed": "Konsole beendet oder Zeit abgelaufen. RustDesk wurde nicht gestartet.",
   "vm.title": "VM vor Verbindung starten",
   "vm.host": "SSH-Profil des VirtualBox-Hosts",
   "vm.off": "Aus",
@@ -321,7 +330,7 @@ export const de: Record<string, string> = {
     "<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>",
 
   "license.rustdesk.h": "RustDesk 1.5.5 – Lizenz AGPL-3.0",
-  "license.rustdesk.body": "<p>© RustDesk contributors. Optionale, eigenständige, unveränderte Anwendung. Lizenztext im App-Paket unter Resources/resources/licenses/RustDesk-AGPL.txt. Quellcode</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.29/rustdesk-1.5.5-source.tar.gz</p>",
+  "license.rustdesk.body": "<p>© RustDesk contributors. Optionale, eigenständige, unveränderte Anwendung. Lizenztext im App-Paket unter Resources/resources/licenses/RustDesk-AGPL.txt. Quellcode</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.30/rustdesk-1.5.5-source.tar.gz</p>",
   "license.modules.h": "Verwendete Module und deren Lizenzen",
   "license.modules.body":
     "<p>RemoteDeskRDP liefert die folgenden Fremdkomponenten mit. Maßgeblich ist jeweils der vollständige Lizenztext des Projekts.</p>" +

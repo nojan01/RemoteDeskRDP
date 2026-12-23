@@ -63,6 +63,10 @@ struct RemoteProfile {
     #[serde(default)]
     vm_ssh: String,
     #[serde(default)]
+    vm_console: String,
+    #[serde(default)]
+    vm_guest: String,
+    #[serde(default)]
     vm_name: String,
     #[serde(default = "default_vm_wait")]
     vm_wait: u16,
@@ -1691,7 +1695,7 @@ fn connect_rdp(app: &tauri::AppHandle, profile: &RemoteProfile) -> Result<(), St
         }
     }
     let started = std::time::Instant::now();
-    let outcome = spawn_session(app, profile, true);
+    let outcome = spawn_session(app, profile, true, None);
     if let Err(message) = &outcome {
         // Anmeldung zurücknehmen, sonst bliebe das Profil dauerhaft gesperrt.
         app.state::<Sessions>().release(&profile.id);
@@ -1725,7 +1729,7 @@ fn retry_rdp(app: &tauri::AppHandle, profile: &RemoteProfile) -> Result<(), Stri
         // Der Anwender hat inzwischen selbst neu verbunden.
         Err(_) => return Ok(()),
     }
-    let outcome = spawn_session(app, profile, false);
+    let outcome = spawn_session(app, profile, false, None);
     if outcome.is_err() {
         app.state::<Sessions>().release(&profile.id);
     }
@@ -1838,7 +1842,7 @@ async fn start_vnc_session(app: tauri::AppHandle, profile: RemoteProfile) -> Res
 
 /// `retry`: Darf ein schnelles CONNECT_FAILED noch einen zweiten Versuch
 /// auslösen (siehe `is_transient_network_failure`)?
-fn spawn_session(app: &tauri::AppHandle, profile: &RemoteProfile, retry: bool) -> Result<(), String> {
+fn spawn_session(app: &tauri::AppHandle, profile: &RemoteProfile, retry: bool, console: Option<Option<&RemoteProfile>>) -> Result<(), String> {
     use tauri::Manager;
     let started = std::time::Instant::now();
     let binary = rdp_executable(app)?;
@@ -1964,6 +1968,12 @@ fn spawn_session(app: &tauri::AppHandle, profile: &RemoteProfile, retry: bool) -
         return Err(message);
     }
     let id = profile.id.clone();
+    if let Some(guest) = console {
+        let result = vbox::wait_console(&mut child, guest);
+        #[cfg(unix)]
+        entra::close_window(app, entra_label.as_deref());
+        return result;
+    }
     let vm = profile.started.clone();
     let retry_profile = retry.then(|| profile.clone());
     // Verhindert einen Zombie-Prozess, sobald die Sitzung beendet wird, und
@@ -2303,7 +2313,7 @@ fn connect_profile_blocking(app: &tauri::AppHandle, profile: RemoteProfile) -> R
     match profile.protocol {
         Protocol::Rdp => connect_rdp(app, &vbox::prepare(profile)?),
         Protocol::Rustdesk => {
-            let profile = vbox::prepare(profile)?;
+            let profile = vbox::unlock(app, profile)?;
             let mut open = Command::new("/usr/bin/open");
             if profile.started.is_some() {
                 let mut child = open.args(["-W", "-n", "-a", "RustDesk", "--args"])
@@ -3564,12 +3574,28 @@ mod tests {
         }
     }
 
+    #[test]
+    fn console_handoff() {
+        let mut guest = profile();
+        guest.host = "127.0.0.1".into();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        guest.ssh_port = listener.local_addr().unwrap().port();
+        let mut console = Command::new("sleep").arg("15").spawn().unwrap();
+        assert!(vbox::wait_console(&mut console, Some(&guest)).is_ok());
+        assert!(console.try_wait().unwrap().is_some());
+        for (code, auto, expected) in [(0,false,true),(1,false,false),(0,true,false)] {
+            let mut child = Command::new("sh").args(["-c",&format!("exit {code}")]).spawn().unwrap();
+            child.wait().unwrap();
+            assert_eq!(vbox::wait_console(&mut child, auto.then_some(&guest)).is_ok(), expected);
+        }
+    }
+
     fn profile() -> RemoteProfile {
         RemoteProfile {
             id: "id".into(),
             name: "Test".into(),
             protocol: Protocol::Rdp,
-            vm_ssh: String::new(), vm_name: String::new(), vm_wait: 30, vm_stop: false, started: None,
+            vm_console: String::new(), vm_guest: String::new(), vm_ssh: String::new(), vm_name: String::new(), vm_wait: 30, vm_stop: false, started: None,
             rustdesk_mode: RustDeskMode::Desktop,
             rustdesk_relay: false,
             rustdesk_approval: false,

@@ -481,3 +481,10 @@ RustDesk, RDP und VNC können vor dem Verbinden eine VirtualBox-VM über ein ges
 Voraussetzung ist SSH mit bekanntem Hostschlüssel und Schlüssel oder Agent. Das SSH-Profil liefert nur Benutzer, Host und Port. Auf dem Host muss VBoxManage verfügbar sein. Nach Sitzungsende kann RemoteDeskRDP für selbst gestartete VMs eine ACPI-Anfrage zur Bestätigung anbieten. Bei RustDesk ist das Prozessende maßgeblich, das vom Sitzungsende abweichen kann.
 
 RustDesk, RDP and VNC can now start a VirtualBox VM over SSH before connecting. Select a saved SSH profile, enter a VM name or UUID and set the boot delay. Requires a trusted host, SSH key or agent and VBoxManage. Optional confirmed ACPI shutdown applies only to VMs started here. RustDesk process exit may differ from session end.
+
+### Verschlüsselte Gäste mit RustDesk und VRDE
+
+1. Im VirtualBox-Host eine abgesicherte VRDE-Konsole für die VM einrichten. Ein eigenes RDP-Profil für Host und Konsolenport speichern und den Zugriff vorab testen.
+2. Im RustDesk-Profil SSH-Host, VM und dieses RDP-Profil unter VirtualBox auswählen. Die Konsole verwendet den mitgelieferten RDP-Client ohne Zwischenablage und Ordnerfreigaben. Die Festplattenpassphrase direkt im Gast eingeben.
+3. Für automatischen Wechsel ein separates SSH-Profil des Gasts auswählen. Dessen TCP-Port muss vom Mac erreichbar sein und erst nach Entsperrung öffnen. RemoteDeskRDP prüft nur die Erreichbarkeit, ohne Anmeldung. Ein offener Port ist kein Nachweis, dass RustDesk schon bereit ist. Die Wartezeit nach Konsolenende entsprechend einstellen.
+4. Bei bereits offenem Gastport startet RustDesk direkt. Vorzeitiges Schließen im Automatikmodus bricht ab. Ohne Gastprofil startet RustDesk nach regulärem Schließen der Konsole und der Wartezeit. Nach 15 Minuten endet der Konsolenversuch. Die VM läuft bei Abbruch weiter.

@@ -70,12 +70,13 @@ function labelId(id: string) {
 const trustedLinksKey = "remotedesk.trustedLinks";
 /** Ein Vertrauen gilt nur für das Ziel, dem es ausgesprochen wurde: Ändert sich
  *  Protokoll, Host, Port, Benutzer oder Gateway, wird erneut nachgefragt. */
-function linkFingerprint(profile: RemoteProfile, ssh?: RemoteProfile) {
+function linkFingerprint(profile: RemoteProfile, ssh?: RemoteProfile, targets?: RemoteProfile[]) {
   return JSON.stringify([
     profile.id, profile.protocol, profile.host, profile.username,
     ...(profile.vmSsh ? [profile.vmSsh, profile.vmName, profile.vmWait, profile.vmStop, ssh?.host, ssh?.username, ssh?.sshPort] : []),
     ...(profile.protocol === "rustdesk" ? [profile.rustdeskMode, profile.rustdeskRelay,
       profile.rustdeskApproval, profile.rustdeskConfirm] : []),
+    ...(profile.vmConsole ? [profile.vmConsole, profile.vmGuest, targets?.filter(p => p.id === profile.vmConsole || p.id === profile.vmGuest).map(p => [p.id, p.protocol, p.host, p.username, p.rdpTcpPort, p.sshPort, p.gatewayEnabled, p.gatewayHost, p.gatewayPort])] : []),
     profile.rdpTcpPort, profile.vncPort, profile.sshPort,
     profile.gatewayEnabled, profile.gatewayHost, profile.gatewayPort,
     // Ein Link darf nicht unbemerkt die Administratorsitzung, eine andere
@@ -90,8 +91,8 @@ function readTrustedLinks(): string[] {
     return Array.isArray(stored) ? stored.filter((item): item is string => typeof item === "string") : [];
   } catch { return []; }
 }
-function trustLink(profile: RemoteProfile, ssh?: RemoteProfile) {
-  const fingerprint = linkFingerprint(profile, ssh);
+function trustLink(profile: RemoteProfile, ssh?: RemoteProfile, targets?: RemoteProfile[]) {
+  const fingerprint = linkFingerprint(profile, ssh, targets);
   const others = readTrustedLinks().filter((item) => {
     try { return JSON.parse(item)[0] !== profile.id; } catch { return false; }
   });
@@ -285,6 +286,7 @@ export function App() {
         return false;
       }
     }
+    if (rustdesk && profile.vmSsh && profile.vmConsole) setStatus({ key: "vm.unlock" });
     await connectProfile(profile);
     setStatus({ key: rustdesk ? "state.rustdeskStarted" : "state.connected", name: profile.name });
     if (rustdesk && profile.rustdeskMinimize) await minimizeWindow().catch(() => {});
@@ -362,11 +364,11 @@ export function App() {
       // ersten Mal wird nachgefragt; danach gilt das Profil als vertraut.
       const linked = profiles().find((item) => item.id === pending);
       const ssh = profiles().find(p => p.id === linked?.vmSsh);
-      if (linked && !readTrustedLinks().includes(linkFingerprint(linked, ssh))) {
+      if (linked && !readTrustedLinks().includes(linkFingerprint(linked, ssh, profiles()))) {
         await revealMainWindow().catch(() => {});
         const target = (linked.vmSsh ? `VirtualBox ${linked.vmName} @ ${ssh?.host ?? "?"} · ` : "") + `${linked.name} (${linked.protocol.toUpperCase()} ${linked.host})` + (linked.protocol === "rustdesk" ? " · " + t("rustdesk." + linked.rustdeskMode) : "");
         if (!(await confirmDialog(t("confirm.deepLink", { name: target })))) { setStatus({ key: "state.linkDeclined" }); return; }
-        if (await confirmDialog(t("confirm.deepLinkTrust", { name: linked.name }))) trustLink(linked, ssh);
+        if (await confirmDialog(t("confirm.deepLinkTrust", { name: linked.name }))) trustLink(linked, ssh, profiles());
       }
       // RDP und VNC laufen jeweils in einem eigenen Fenster. Nach einem
       // DualBeam-Aufruf kann die Profilverwaltung daher stets wegklappen.
@@ -604,7 +606,26 @@ export function App() {
             <p>{t("vm.help")}</p>
             <Show when={current().vmSsh}>
               <label>{t("vm.name")}<input value={current().vmName} onInput={e => update("vmName", e.currentTarget.value)} /></label>
-              <label>{t("vm.wait")}<input type="number" min="0" max="600" value={current().vmWait} onInput={e => update("vmWait", Number(e.currentTarget.value))} /></label>
+              <Show when={current().protocol === "rustdesk"}>
+                <label class="select-label">{t("vm.console")}
+                  <select value={current().vmConsole} onChange={e => update("vmConsole", e.currentTarget.value)}>
+                    <option value="">{t("vm.off")}</option>
+                    <For each={profiles().filter(p => p.protocol === "rdp" && p.id !== current().id)}>{p =>
+                      <option selected={current().vmConsole === p.id} value={p.id}>{p.name} · {p.host}:{p.rdpTcpPort}</option>}</For>
+                  </select>
+                </label>
+                <Show when={current().vmConsole}>
+                  <label class="select-label">{t("vm.guest")}
+                    <select value={current().vmGuest} onChange={e => update("vmGuest", e.currentTarget.value)}>
+                      <option value="">{t("vm.manual")}</option>
+                      <For each={profiles().filter(p => p.protocol === "ssh" && p.id !== current().vmSsh && p.id !== current().id)}>{p =>
+                        <option selected={current().vmGuest === p.id} value={p.id}>{p.name} · {p.host}:{p.sshPort}</option>}</For>
+                    </select>
+                  </label>
+                  <p>{t("vm.instructions")}</p>
+                </Show>
+              </Show>
+              <label>{t(current().protocol === "rustdesk" && current().vmConsole ? "vm.delay" : "vm.wait")}<input type="number" min="0" max="600" value={current().vmWait} onInput={e => update("vmWait", Number(e.currentTarget.value))} /></label>
               <Toggle label={t("vm.stop")} checked={current().vmStop} onChange={v => update("vmStop", v)} />
               <Show when={current().vmStop}><p>{t("vm.note")}</p></Show>
             </Show>
