@@ -2,6 +2,12 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.25 – 2026-12-23
+
+- RustDesk als neuer Verbindungstyp. Die numerische Geräte-ID kann mit oder ohne Leerzeichen gespeichert werden.
+- Verbindungen lassen sich aus dem Profil, der Menüleiste und über eine Schreibtisch-Verknüpfung starten.
+- Der separat zu installierende RustDesk-Client für macOS übernimmt die Anmeldung und die Bildschirmfreigabe. RemoteDeskRDP übergibt nur die ID.
+
 ## 0.7.24 – 2026-12-16
 
 - Ton bei älteren xrdp-Servern korrigiert. Ein nicht unterstützter MP3-Eintrag verhindert die Wiedergabe über PCM nicht mehr.

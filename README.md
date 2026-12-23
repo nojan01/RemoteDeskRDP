@@ -9,7 +9,12 @@
 [![macOS 26+](https://img.shields.io/badge/macOS-26%2B-black.svg)](https://www.apple.com/macos/)
 
 RemoteDeskRDP is a native, open-source connection manager for macOS. It keeps
-RDP, VNC, SSH, SFTP and Mosh profiles in one place.
+RDP, RustDesk, VNC, SSH, SFTP and Mosh profiles in one place.
+
+For RustDesk, install the macOS RustDesk client, create a RustDesk profile
+and enter the remote device's numeric ID. Spaces are optional. Connect from
+the editor, menu bar or a desktop shortcut. RustDesk handles authentication
+and screen sharing. RemoteDeskRDP passes only the ID to the client.
 
 The interface is available in German and English. Credentials stay in the
 macOS Keychain; profile files never contain passwords.

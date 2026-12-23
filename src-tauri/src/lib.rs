@@ -211,6 +211,7 @@ struct RemoteProfile {
 enum Protocol {
     #[default]
     Rdp,
+    Rustdesk,
     Vnc,
     Ssh,
     Sftp,
@@ -411,6 +412,9 @@ fn validate_shared_folder(folder: &SharedFolder) -> Result<(), String> {
 fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
     if profile.id.trim().is_empty() || profile.name.trim().is_empty() {
         return Err("err.profileNeedsIdAndName".into());
+    }
+    if profile.protocol == Protocol::Rustdesk {
+        return rustdesk_id(&profile.host).map(|_| ());
     }
     // Objekt-Speicher lebt nur noch als Altbestand in der Profildatei.
     if matches!(profile.protocol, Protocol::S3 | Protocol::Swift) {
@@ -2227,10 +2231,30 @@ async fn connect_profile(app: tauri::AppHandle, profile: RemoteProfile) -> Resul
         .map_err(|error| err1("err.freerdpStart", error))?
 }
 
+fn rustdesk_id(input: &str) -> Result<String, String> {
+    let id = input.replace(' ', "");
+    if id.is_empty() || id.len() > 20 || !id.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("err.rustdeskId".into());
+    }
+    Ok(id)
+}
+
 fn connect_profile_blocking(app: &tauri::AppHandle, profile: RemoteProfile) -> Result<(), String> {
     validate_profile(&profile)?;
     match profile.protocol {
         Protocol::Rdp => connect_rdp(app, &profile),
+        Protocol::Rustdesk => {
+            // A fresh invocation forwards --connect to a running RustDesk instance.
+            let status = Command::new("/usr/bin/open")
+                .args(["-n", "-a", "RustDesk", "--args", "--connect"])
+                .arg(rustdesk_id(&profile.host)?)
+                .status()
+                .map_err(|_| "err.rustdeskStart".to_string())?;
+            if !status.success() {
+                return Err("err.rustdeskStart".into());
+            }
+            Ok(())
+        }
         Protocol::Vnc => Err("err.vncEmbeddedOnly".into()),
         Protocol::Ssh => Err("err.sshEmbeddedOnly".into()),
         Protocol::Sftp => Err("err.sftpEmbeddedOnly".into()),
@@ -3418,6 +3442,21 @@ mod tests {
         // XML: drei Zeichen wuerden das Plist zerreissen
         assert_eq!(xml_escape("Fritz & <Co>"), "Fritz &amp; &lt;Co&gt;");
         assert_eq!(xml_escape("\"O'Neil\""), "&quot;O&apos;Neil&quot;");
+    }
+
+    #[test]
+    fn rustdesk_profiles_accept_formatted_ids_but_no_launch_options() {
+        let mut p = profile();
+        p.protocol = Protocol::Rustdesk;
+        p.host = "123 456 789".into();
+        let saved: RemoteProfile = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(saved.protocol, Protocol::Rustdesk);
+        validate_profile(&saved).unwrap();
+        assert_eq!(rustdesk_id(&saved.host).unwrap(), "123456789");
+        for bad in [" ", "--password", "12\n34", "123?key=x", "192.168.8.123"] {
+            p.host = bad.into();
+            assert!(validate_profile(&p).is_err());
+        }
     }
 
     fn profile() -> RemoteProfile {
