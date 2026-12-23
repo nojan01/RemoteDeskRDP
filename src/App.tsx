@@ -48,7 +48,7 @@ const windowsTimezones = [
 ] as const;
 
 /** Reihenfolge der Lizenzabschnitte; die Texte stehen in den Wörterbüchern. */
-const licenseSections = ["mit", "modules", "novnc", "source", "freerdp"] as const;
+const licenseSections = ["mit", "rustdesk", "modules", "novnc", "source", "freerdp"] as const;
 
 function readPort(value: string, fallback: number) {
   const number = Number(value);

@@ -98,10 +98,10 @@ export const de: Record<string, string> = {
   "field.passwordNote": "Wird niemals im Profil oder als Prozessargument gespeichert.",
   "protocol.rustdesk": "RustDesk (externe App)",
   "field.rustdeskId": "RustDesk-ID",
-  "rustdesk.note": "RustDesk muss auf diesem Mac installiert sein. Passwort und Freigabe verwaltest du in RustDesk.",
+  "rustdesk.note": "RustDesk ist im macOS-Installationspaket optional verfügbar. Passwort und Freigabe verwaltest du in RustDesk.",
   "state.rustdeskStarted": "Verbindungsanfrage für {name} an RustDesk übergeben.",
   "err.rustdeskId": "Bitte eine numerische RustDesk-ID eingeben.",
-  "err.rustdeskStart": "RustDesk konnte nicht gestartet werden. Installiere RustDesk auf diesem Mac im Ordner Programme.",
+  "err.rustdeskStart": "RustDesk konnte nicht gestartet werden. Wähle im Installationspaket unter „Anpassen“ RustDesk aus.",
   "protocol.rdp": "RDP (Remotedesktop)",
   "protocol.vnc": "VNC (integrierte Sitzung)",
   "protocol.ssh": "SSH (Konsole)",
@@ -293,6 +293,8 @@ export const de: Record<string, string> = {
     "<p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>" +
     "<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>",
 
+  "license.rustdesk.h": "RustDesk 1.5.5 – Lizenz AGPL-3.0",
+  "license.rustdesk.body": "<p>© RustDesk contributors. Optionale, eigenständige, unveränderte Anwendung. Lizenztext im App-Paket unter Resources/resources/licenses/RustDesk-AGPL.txt. Quellcode</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.26/rustdesk-1.5.5-source.tar.gz</p>",
   "license.modules.h": "Verwendete Module und deren Lizenzen",
   "license.modules.body":
     "<p>RemoteDeskRDP liefert die folgenden Fremdkomponenten mit. Maßgeblich ist jeweils der vollständige Lizenztext des Projekts.</p>" +

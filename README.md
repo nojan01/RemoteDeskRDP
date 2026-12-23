@@ -11,10 +11,11 @@
 RemoteDeskRDP is a native, open-source connection manager for macOS. It keeps
 RDP, RustDesk, VNC, SSH, SFTP and Mosh profiles in one place.
 
-For RustDesk, install the macOS RustDesk client, create a RustDesk profile
+The Apple Silicon .pkg installer optionally installs RustDesk 1.5.5 as a separate application.
+Create a RustDesk profile
 and enter the remote device's numeric ID. Spaces are optional. Connect from
 the editor, menu bar or a desktop shortcut. RustDesk handles authentication
-and screen sharing. RemoteDeskRDP passes only the ID to the client.
+and screen sharing. RemoteDeskRDP passes only the ID to the client. The DMG and in-app updater only install RemoteDeskRDP. RustDesk updates independently.
 
 The interface is available in German and English. Credentials stay in the
 macOS Keychain; profile files never contain passwords.
@@ -80,7 +81,7 @@ default. With a saved IP address, monitoring starts immediately. Enable
 
 ## Download
 
-Download the signed and notarized DMG from the
+Choose the signed .pkg installer and select Customize to add RustDesk, or download the DMG for RemoteDeskRDP alone from the
 [latest GitHub release](https://github.com/nojan01/RemoteDeskRDP/releases/latest).
 The current release targets Apple Silicon and requires macOS 26.0 or newer.
 
@@ -157,7 +158,11 @@ Releasing an update:
 3. Run `npm run tauri:build` and `scripts/notarize.sh`. Step 6 packs the
    notarized, stapled app as `RemoteDeskRDP.app.tar.gz`, signs it and writes
    `latest.json` to `src-tauri/target/release/bundle/updater/`.
-4. Upload these three files together with the DMG to the GitHub release
+4. Run `scripts/build-installer.sh` and `scripts/test-installer.sh`. Submit the signed
+   .pkg to Apple with notarytool, staple its ticket and verify with Gatekeeper.
+   The installer and matching RustDesk source archive are in
+   `src-tauri/target/release/bundle/installer/`.
+5. Upload the installer and source archive plus the three updater files and DMG to the GitHub release
    `vX.Y.Z` and publish it. Installed copies find it through
    `releases/latest/download/latest.json`.
 
