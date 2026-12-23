@@ -1,6 +1,6 @@
 import { t } from "./i18n";
 export type DisplayMode = "window" | "workarea" | "fullscreen";
-export type Protocol = "rdp" | "vnc" | "ssh" | "sftp" | "mosh";
+export type Protocol = "rdp" | "rustdesk" | "vnc" | "ssh" | "sftp" | "mosh";
 export type ResizeBehavior = "dynamic" | "scale" | "fixed";
 // FreeRDP nimmt nur diese Werte entgegen und bricht sonst mit einem Argumentfehler ab.
 export type ColorDepth = "auto" | "32" | "24" | "16" | "15" | "8";

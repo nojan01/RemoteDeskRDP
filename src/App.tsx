@@ -167,6 +167,11 @@ export function App() {
 
   const loadSecret = async (profileId: string) => {
     const generation = ++secretLoadGeneration;
+    if (current().protocol === "rustdesk") {
+      storedPassword = storedGatewayPassword = "";
+      setPassword(""); setGatewayPassword("");
+      return;
+    }
     const [sessionPassword, gatewaySecret] = await Promise.all([
       loadPassword(profileId).catch(() => null),
       loadGatewayPassword(profileId).catch(() => null),
@@ -289,7 +294,7 @@ export function App() {
         setStatus({ key: "state.connected", name: profile.name });
       } else {
         await connectProfile(profile);
-        setStatus({ key: "state.connected", name: profile.name });
+        setStatus({ key: profile.protocol === "rustdesk" ? "state.rustdeskStarted" : "state.connected", name: profile.name });
       }
       return profile;
     } catch (error) { setStatus({ key: "state.connectFailed", error }); void recheckAfterFailure(profile, error); return null; }
@@ -452,11 +457,12 @@ export function App() {
   const persist = async () => {
     const profile = current();
     // Fehlercode statt Satz – die Oberfläche übersetzt ihn wie die des Backends.
+    if (profile.protocol === "rustdesk" && !profile.host.trim()) throw new Error("err.rustdeskId");
     if (!profile.name.trim() || !profile.host.trim()) throw new Error("err.nameAndHostRequired");
     const saved = await saveProfile({ ...profile, updatedAt: new Date().toISOString() });
     const isNew = saved.id !== selectedId();
-    if (password() && (isNew || password() !== storedPassword)) { await savePassword(saved.id, password()); storedPassword = password(); }
-    if (gatewayPassword() && (isNew || gatewayPassword() !== storedGatewayPassword)) { await saveGatewayPassword(saved.id, gatewayPassword()); storedGatewayPassword = gatewayPassword(); }
+    if (profile.protocol !== "rustdesk" && password() && (isNew || password() !== storedPassword)) { await savePassword(saved.id, password()); storedPassword = password(); }
+    if (profile.protocol !== "rustdesk" && gatewayPassword() && (isNew || gatewayPassword() !== storedGatewayPassword)) { await saveGatewayPassword(saved.id, gatewayPassword()); storedGatewayPassword = gatewayPassword(); }
     setProfiles((items) => [saved, ...items.filter((item) => item.id !== saved.id)]);
     setCurrent(saved); setSelectedId(saved.id); setDirty(false);
     return saved;
@@ -495,7 +501,7 @@ export function App() {
         setStatus({ key: "state.connected", name: profile.name });
       } else {
         await connectProfile(profile);
-        setStatus({ key: "state.connected", name: profile.name });
+        setStatus({ key: profile.protocol === "rustdesk" ? "state.rustdeskStarted" : "state.connected", name: profile.name });
       }
     }
     catch (error) { setStatus({ key: "state.connectFailed", error }); void recheckAfterFailure(profile, error); }
@@ -546,9 +552,15 @@ export function App() {
         <section class="identity-card">
           <div class="field-grid">
             <label class="wide"><span>{t("field.name")}</span><input value={current().name} onInput={(event) => update("name", event.currentTarget.value)} placeholder={t("field.namePlaceholder")} /></label>
-            <label><span>{t("field.protocol")}</span><select value={current().protocol} onChange={(event) => { update("protocol", event.currentTarget.value as Protocol); setPassword(""); setRevealPassword(false); }}><option value="rdp">{t("protocol.rdp")}</option><option value="vnc">{t("protocol.vnc")}</option><option value="ssh">{t("protocol.ssh")}</option><option value="sftp">{t("protocol.sftp")}</option><option value="mosh">{t("protocol.mosh")}</option></select></label>
-            <label class="wide"><span>{t("field.host")}</span><input value={current().host} onInput={(event) => update("host", event.currentTarget.value)} placeholder={t("field.hostPlaceholder")} /></label>
-            <Show when={current().protocol !== "vnc"}><label><span>{t("field.username")}</span><input value={current().username} onInput={(event) => update("username", event.currentTarget.value)} placeholder={current().entraId ? t("field.entraIdUser") : t("field.optional")} /></label>
+            <label><span>{t("field.protocol")}</span><select value={current().protocol} onChange={(event) => { const next = event.currentTarget.value as Protocol;
+              if ((next === "rustdesk") !== (current().protocol === "rustdesk")) {
+                ++secretLoadGeneration;
+                update("host", "");
+                setGatewayPassword("");
+              }
+              update("protocol", next); setPassword(""); setRevealPassword(false); }}><option value="rdp">{t("protocol.rdp")}</option><option value="rustdesk">{t("protocol.rustdesk")}</option><option value="vnc">{t("protocol.vnc")}</option><option value="ssh">{t("protocol.ssh")}</option><option value="sftp">{t("protocol.sftp")}</option><option value="mosh">{t("protocol.mosh")}</option></select></label>
+            <label class="wide"><span>{t(current().protocol === "rustdesk" ? "field.rustdeskId" : "field.host")}</span><input value={current().host} onInput={(event) => update("host", event.currentTarget.value)} placeholder={current().protocol === "rustdesk" ? "123 456 789" : t("field.hostPlaceholder")} /></label>
+            <Show when={current().protocol !== "vnc" && current().protocol !== "rustdesk"}><label><span>{t("field.username")}</span><input value={current().username} onInput={(event) => update("username", event.currentTarget.value)} placeholder={current().entraId ? t("field.entraIdUser") : t("field.optional")} /></label>
               <Show when={current().protocol === "rdp"}>
               <label><span>{t("field.domain")}</span><input value={current().domain} disabled={current().entraId} onInput={(event) => update("domain", event.currentTarget.value)} placeholder={t("field.optional")} /></label>
               <label class="wide"><span>{t("field.password")}</span><div class="password-input"><input type={revealPassword() ? "text" : "password"} value={password()} disabled={current().entraId} onInput={(event) => setPassword(event.currentTarget.value)} placeholder={t("field.passwordPlaceholder")} /><button type="button" disabled={current().entraId} onClick={() => setRevealPassword((value) => !value)}>{revealPassword() ? t("action.hide") : t("action.reveal")}</button><Show when={password()}><button type="button" onClick={() => void clearPassword()}>{t("action.remove")}</button></Show></div><small>{current().entraId ? t("field.entraIdPasswordNote") : t("field.passwordNote")}</small></label></Show>
@@ -557,6 +569,7 @@ export function App() {
           <Show when={current().protocol === "rdp"}><div class="identity-toggle"><Toggle label={t("session.entraId")} checked={current().entraId} onChange={(value) => update("entraId", value)} /><Show when={current().entraId}><small>{t("session.entraIdNote")}</small></Show></div></Show>
         </section>
 
+        <Show when={current().protocol !== "rustdesk"} fallback={<section class="section-card"><p>{t("rustdesk.note")}</p></section>}>
         <section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("transport.eyebrow")}</span><h2>{t("transport.title")}</h2></div><span class="secure-note">{t("transport.fallback")}</span></div>
           <Show when={current().protocol === "rdp"} fallback={<Show when={current().protocol === "vnc"} fallback={<><div class="port-row"><Port label={t("terminal.port")} value={current().sshPort} onChange={(value) => update("sshPort", value)} /><label class="port"><span>{t("ssh.terminal")}</span><select value={current().sshTerminal} onChange={(event) => update("sshTerminal", event.currentTarget.value)}><option value="xterm-256color">{t("ssh.terminal.xterm256")}</option><option value="xterm">{t("ssh.terminal.xterm")}</option><option value="screen-256color">{t("ssh.terminal.screen")}</option><option value="tmux-256color">{t("ssh.terminal.tmux")}</option><option value="vt100">{t("ssh.terminal.vt100")}</option><option value="linux">{t("ssh.terminal.linux")}</option></select></label></div><p>{current().protocol === "sftp" ? t("sftp.note") : current().protocol === "mosh" ? t("mosh.note") : t("ssh.terminalNote")}</p></>}><div class="port-row"><Port label="VNC" value={current().vncPort} onChange={(value) => update("vncPort", value)} /></div><p>{t("vnc.note")}</p></Show>}><div class="port-row"><Port label="RDP TCP" value={current().rdpTcpPort} onChange={(value) => update("rdpTcpPort", value)} /><Port label="RDP UDP" value={current().rdpUdpPort} onChange={(value) => update("rdpUdpPort", value)} /><Toggle label={t("transport.udpPreferred")} checked={current().udpPreferred} onChange={(value) => update("udpPreferred", value)} /><Toggle label={t("transport.autoReconnect")} checked={current().autoReconnect} onChange={(value) => update("autoReconnect", value)} /></div><p>{t("transport.note")}</p></Show>
           <Show when={current().protocol === "ssh"}>
@@ -581,6 +594,7 @@ export function App() {
           </Show>
         </section>
 
+        </Show>
         <Show when={current().protocol === "rdp"}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("gateway.eyebrow")}</span><h2>{t("gateway.title")}</h2></div></div>
           <Toggle label={t("gateway.enable")} checked={current().gatewayEnabled} onChange={(value) => update("gatewayEnabled", value)} />
           <Show when={current().gatewayEnabled}>
