@@ -15,6 +15,7 @@ use tauri::{Emitter, Manager};
 mod rustdesk_update;
 mod menubar;
 mod desklet;
+mod vbox;
 
 // Die App heisst seit der Umbenennung RemoteDeskRDP. Die folgenden drei
 // Bezeichner behalten trotzdem den alten Namen: An ihnen haengen der
@@ -59,6 +60,16 @@ const DEFAULT_HEIGHT: u16 = 1000;
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RemoteProfile {
+    #[serde(default)]
+    vm_ssh: String,
+    #[serde(default)]
+    vm_name: String,
+    #[serde(default = "default_vm_wait")]
+    vm_wait: u16,
+    #[serde(default)]
+    vm_stop: bool,
+    #[serde(skip)]
+    started: Option<Arc<vbox::Started>>,
     id: String,
     name: String,
     /// Fehlte dieses Feld in älteren Dateien, war das Profil immer ein
@@ -250,6 +261,8 @@ fn default_gateway_port() -> u16 {
     DEFAULT_GATEWAY_PORT
 }
 
+fn default_vm_wait() -> u16 { 30 }
+
 fn default_vnc_port() -> u16 {
     DEFAULT_VNC_PORT
 }
@@ -421,6 +434,7 @@ fn validate_shared_folder(folder: &SharedFolder) -> Result<(), String> {
 }
 
 fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
+    vbox::validate(profile)?;
     if profile.id.trim().is_empty() || profile.name.trim().is_empty() {
         return Err("err.profileNeedsIdAndName".into());
     }
@@ -1762,6 +1776,7 @@ async fn start_vnc_session(app: tauri::AppHandle, profile: RemoteProfile) -> Res
     use tauri::Manager;
     if profile.protocol != Protocol::Vnc { return Err("err.vncProfileRequired".into()); }
     validate_profile(&profile)?;
+    let profile = tauri::async_runtime::spawn_blocking(move || vbox::prepare(profile)).await.map_err(|_| "err.vm")??;
     let token = vnc_session_token()?;
     if app.state::<Sessions>().claim(&profile.id).is_err() { return Err("err.vncAlreadyRunning".into()); }
     let listener = match tokio::net::TcpListener::bind("127.0.0.1:0").await {
@@ -1809,6 +1824,7 @@ async fn start_vnc_session(app: tauri::AppHandle, profile: RemoteProfile) -> Res
                 let web_to_rfb = async { while let Some(message) = stream.next().await { match message { Ok(tokio_tungstenite::tungstenite::Message::Binary(data)) => { if tokio::io::AsyncWriteExt::write_all(&mut remote_write, &data).await.is_err() { break; } }, Ok(tokio_tungstenite::tungstenite::Message::Close(_)) | Err(_) => break, _ => {} } } };
                 let rfb_to_web = async { let mut buffer = [0u8; 64 * 1024]; loop { let read = match tokio::io::AsyncReadExt::read(&mut remote_read, &mut buffer).await { Ok(0) | Err(_) => break, Ok(read) => read }; if sink.send(tokio_tungstenite::tungstenite::Message::Binary(buffer[..read].to_vec().into())).await.is_err() { break; } } };
                 tokio::select! { _ = web_to_rfb => {}, _ = rfb_to_web => {} }
+                vbox::finish(&handle, profile.started.clone());
             }
             // Bewusst genau eine Verbindung je Token: Ein erneutes Verbinden
             // läuft im Viewer über `start_vnc_session` mit frischem Token und
@@ -1948,6 +1964,7 @@ fn spawn_session(app: &tauri::AppHandle, profile: &RemoteProfile, retry: bool) -
         return Err(message);
     }
     let id = profile.id.clone();
+    let vm = profile.started.clone();
     let retry_profile = retry.then(|| profile.clone());
     // Verhindert einen Zombie-Prozess, sobald die Sitzung beendet wird, und
     // gibt das Profil für einen neuen Verbindungsversuch wieder frei.
@@ -1986,6 +2003,8 @@ fn spawn_session(app: &tauri::AppHandle, profile: &RemoteProfile, retry: bool) -
                 _ => message,
             };
             let _ = handle.emit("session-failed", SessionFailed { id, message });
+        } else if status.is_ok_and(|s| s.success()) {
+            vbox::finish(&handle, vm);
         }
     });
     Ok(())
@@ -2282,10 +2301,21 @@ fn rustdesk_id(input: &str) -> Result<String, String> {
 fn connect_profile_blocking(app: &tauri::AppHandle, profile: RemoteProfile) -> Result<(), String> {
     validate_profile(&profile)?;
     match profile.protocol {
-        Protocol::Rdp => connect_rdp(app, &profile),
+        Protocol::Rdp => connect_rdp(app, &vbox::prepare(profile)?),
         Protocol::Rustdesk => {
-            let status = Command::new("/usr/bin/open")
-                .args(["-n", "-a", "RustDesk", "--args"])
+            let profile = vbox::prepare(profile)?;
+            let mut open = Command::new("/usr/bin/open");
+            if profile.started.is_some() {
+                let mut child = open.args(["-W", "-n", "-a", "RustDesk", "--args"])
+                    .args(rustdesk_arguments(&profile)?).spawn().map_err(|_| "err.rustdeskStart")?;
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    if child.wait().is_ok_and(|s| s.success()) { vbox::finish(&handle, profile.started); }
+                    else { let _ = handle.emit("session-failed", SessionFailed { id: profile.id, message: "err.rustdeskStart".into() }); }
+                });
+                return Ok(());
+            }
+            let status = open.args(["-n", "-a", "RustDesk", "--args"])
                 .args(rustdesk_arguments(&profile)?)
                 .status()
                 .map_err(|_| "err.rustdeskStart".to_string())?;
@@ -3539,6 +3569,7 @@ mod tests {
             id: "id".into(),
             name: "Test".into(),
             protocol: Protocol::Rdp,
+            vm_ssh: String::new(), vm_name: String::new(), vm_wait: 30, vm_stop: false, started: None,
             rustdesk_mode: RustDeskMode::Desktop,
             rustdesk_relay: false,
             rustdesk_approval: false,

@@ -474,3 +474,10 @@ subject to their respective licenses.
 The full licence texts ship inside the app bundle under
 `Contents/Resources/resources/freerdp/` (FreeRDP and its libraries) and
 `Contents/Resources/resources/licenses/` (noVNC, xterm.js, portable-pty).
+## VirtualBox
+
+RustDesk, RDP und VNC können vor dem Verbinden eine VirtualBox-VM über ein gespeichertes SSH-Profil starten. VM-Namen oder UUID und Wartezeit einstellen. Bereits laufende VMs bleiben unverändert.
+
+Voraussetzung ist SSH mit bekanntem Hostschlüssel und Schlüssel oder Agent. Das SSH-Profil liefert nur Benutzer, Host und Port. Auf dem Host muss VBoxManage verfügbar sein. Nach Sitzungsende kann RemoteDeskRDP für selbst gestartete VMs eine ACPI-Anfrage zur Bestätigung anbieten. Bei RustDesk ist das Prozessende maßgeblich, das vom Sitzungsende abweichen kann.
+
+RustDesk, RDP and VNC can now start a VirtualBox VM over SSH before connecting. Select a saved SSH profile, enter a VM name or UUID and set the boot delay. Requires a trusted host, SSH key or agent and VBoxManage. Optional confirmed ACPI shutdown applies only to VMs started here. RustDesk process exit may differ from session end.
