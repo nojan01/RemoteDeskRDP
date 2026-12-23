@@ -2,6 +2,10 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.30 – 2026-12-23
+
+- RustDesk-Profile können die VirtualBox-Konsole zum Entsperren öffnen und nach Erreichbarkeit des Gastports oder Schließen der Konsole zu RustDesk wechseln.
+
 ## 0.7.29 – 2026-12-23
 
 - Optionaler VirtualBox-Start per SSH für RustDesk, RDP und VNC mit Wartezeit und bestätigtem ACPI-Herunterfahren.

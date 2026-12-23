@@ -80,7 +80,9 @@ pub(super) fn prepare(mut p: RemoteProfile) -> Result<RemoteProfile, String> {
             if p.vm_stop {
                 p.started = Some(Arc::new(Started { ssh, name }))
             }
-            std::thread::sleep(Duration::from_secs(p.vm_wait.into()));
+            if p.protocol != Protocol::Rustdesk || p.vm_console.is_empty() {
+                std::thread::sleep(Duration::from_secs(p.vm_wait.into()));
+            }
         }
         _ => return Err("err.vm".into()),
     }
@@ -136,5 +138,91 @@ esac
         let out = Command::new("sh").args(["-c", &script]).output().unwrap();
         assert_eq!(out.status.success(), !want.is_empty());
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), want);
+    }
+}
+
+pub(super) fn ready(guest: &RemoteProfile) -> bool {
+    use std::net::{TcpStream, ToSocketAddrs};
+    (guest.host.trim(), guest.ssh_port)
+        .to_socket_addrs()
+        .is_ok_and(|mut addresses| {
+            addresses.any(|address| {
+                TcpStream::connect_timeout(&address, Duration::from_millis(800)).is_ok()
+            })
+        })
+}
+
+pub(super) fn unlock(app: &tauri::AppHandle, p: RemoteProfile) -> Result<RemoteProfile, String> {
+    if p.vm_ssh.is_empty() || p.vm_console.is_empty() {
+        return prepare(p);
+    }
+    let profiles = read_profiles()?;
+    let find = |id: &str, protocol: Protocol| -> Result<&RemoteProfile, String> {
+        let target = profiles
+            .iter()
+            .find(|s| s.id == id && s.protocol == protocol)
+            .ok_or("err.vmConsole")?;
+        validate_profile(target)?;
+        Ok(target)
+    };
+    let mut console = find(&p.vm_console, Protocol::Rdp)?.clone();
+    console.clipboard = false;
+    console.shared_folders.clear();
+    console.smartcard = false;
+    console.printer = false;
+    console.microphone = false;
+    console.audio = false;
+    console.video = false;
+    console.auto_reconnect = false;
+    let guest = if p.vm_guest.is_empty() {
+        None
+    } else {
+        if p.vm_guest == p.vm_ssh {
+            return Err("err.vmConsole".into());
+        }
+        Some(find(&p.vm_guest, Protocol::Ssh)?)
+    };
+    let sessions = app.state::<Sessions>();
+    sessions.claim(&console.id).map_err(|_| "err.vmBusy")?;
+    let result = (|| {
+        let p = prepare(p)?;
+        if !guest.is_some_and(ready) {
+            spawn_session(app, &console, false, Some(guest))?;
+            std::thread::sleep(Duration::from_secs(p.vm_wait.into()));
+        }
+        Ok(p)
+    })();
+    sessions.release(&console.id);
+    result
+}
+
+pub(super) fn wait_console(
+    child: &mut std::process::Child,
+    guest: Option<&RemoteProfile>,
+) -> Result<(), String> {
+    let deadline = std::time::Instant::now() + Duration::from_secs(900);
+    loop {
+        match child.try_wait() {
+            Ok(Some(exit)) => {
+                return if guest.is_none() && exit.success() {
+                    Ok(())
+                } else {
+                    Err("err.vmClosed".into())
+                }
+            }
+            Err(_) => return Err("err.vmClosed".into()),
+            Ok(None) => (),
+        }
+        if guest.is_some_and(ready) {
+            child.kill().map_err(|_| "err.vmClosed")?;
+            child.wait().map_err(|_| "err.vmClosed")?;
+            return Ok(());
+        }
+        if std::time::Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("err.vmClosed".into());
+        }
+        std::thread::sleep(Duration::from_secs(1));
     }
 }
