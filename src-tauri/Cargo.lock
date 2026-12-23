@@ -2853,7 +2853,7 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "remotedeskrdp"
-version = "0.7.26"
+version = "0.7.27"
 dependencies = [
  "chrono",
  "dirs 5.0.1",
@@ -2864,6 +2864,7 @@ dependencies = [
  "portable-pty",
  "security-framework",
  "security-framework-sys",
+ "semver",
  "serde",
  "serde_json",
  "tauri",
@@ -2871,6 +2872,7 @@ dependencies = [
  "tauri-plugin-deep-link",
  "tauri-plugin-dialog",
  "tauri-plugin-updater",
+ "tempfile",
  "tokio",
  "tokio-tungstenite",
 ]

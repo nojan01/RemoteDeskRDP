@@ -38,8 +38,18 @@ mkdir "$tmp/rustdesk-1.5.5" "$tmp/resources"
 git -C "$cache/source" archive HEAD | tar -xf - -C "$tmp/rustdesk-1.5.5"
 git -C "$cache/source/libs/hbb_common" archive HEAD | tar -xf - -C "$tmp/rustdesk-1.5.5/libs/hbb_common"
 COPYFILE_DISABLE=1 tar -czf "$out/rustdesk-1.5.5-source.tar.gz" -C "$tmp" rustdesk-1.5.5
-cp scripts/installer/welcome.html "$tmp/resources/"
-cat LICENSE THIRD_PARTY_LICENSES.md "$cache/source/LICENCE" > "$tmp/resources/licenses.txt"
+for lang in en de; do
+  dir="$tmp/resources/$lang.lproj"
+  ditto "scripts/installer/$lang.lproj" "$dir"
+  plutil -lint "$dir/Localizable.strings"
+  if [[ $lang == de ]]; then
+    echo "RemoteDeskRDP steht unter der MIT-Lizenz. Für die optionale Anwendung RustDesk gilt die AGPL-3.0."
+  else
+    echo "RemoteDeskRDP is licensed under MIT. The optional RustDesk application is licensed under AGPL-3.0."
+  fi > "$dir/licenses.txt"
+  printf '\nhttps://github.com/nojan01/RemoteDeskRDP/releases/download/v%s/rustdesk-1.5.5-source.tar.gz\n\n' "$version" >> "$dir/licenses.txt"
+  cat LICENSE "$cache/source/LICENCE" >> "$dir/licenses.txt"
+done
 component() {
   local key=$1 source=$2 ver=$3 identifier=$4
   mkdir "$tmp/$key"
@@ -53,3 +63,7 @@ component manager "$app" "$version" com.nojan.remotedesk.pkg
 component rustdesk "$client" 1.5.5 com.nojan.remotedesk.rustdesk.pkg
 productbuild --distribution scripts/installer/Distribution.xml --resources "$tmp/resources" --package-path "$tmp" \
   --sign "Developer ID Installer: Norbert Jander (TXF2V79Z6N)" --timestamp "$out/RemoteDeskRDP_${version}_aarch64.pkg"
+
+# Separate signed payload for the optional installation offered by the updater.
+productbuild --package "$tmp/rustdesk.pkg" \
+  --sign "Developer ID Installer: Norbert Jander (TXF2V79Z6N)" --timestamp "$out/RustDesk-1.5.5-aarch64.pkg"

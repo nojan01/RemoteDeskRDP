@@ -2,6 +2,10 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.27 – 2026-12-23
+
+- Der macOS-Installer unterstützt Deutsch und Englisch. Nach dem Update kannst du RustDesk optional installieren oder aktualisieren. Über „Nach Updates suchen“ lässt sich die Prüfung jederzeit wiederholen.
+
 ## 0.7.26 – 2026-12-23
 
 - Das signierte macOS-Installationspaket (.pkg) bietet unter „Anpassen“ RustDesk 1.5.5 als optionale Anwendung an. Standardmäßig wird nur RemoteDeskRDP installiert. DMG und automatische Updates enthalten ausschließlich RemoteDeskRDP und lassen eine bestehende RustDesk-Installation unverändert.

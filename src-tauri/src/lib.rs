@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tauri::{Emitter, Manager};
 
+mod rustdesk_update;
 mod menubar;
 mod desklet;
 
@@ -3196,7 +3197,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![create_desklet_shortcut, desklet::validate_vm_address, desklet::ping_vm, desklet::open_vm_desklet, list_profiles, save_profile, delete_profile, create_desktop_shortcut, save_password, load_password, forget_password, save_gateway_password, load_gateway_password, forget_gateway_password, connect_profile, start_vnc_session, start_ssh_session, write_ssh_session, resize_ssh_session, stop_ssh_session, close_terminal_session, minimize_terminal_window, take_pending_link, minimize_window, app_version, set_update_menu_label, menubar::get_app_settings, menubar::set_app_settings, menubar::set_tray_labels, menubar::reveal_main_window, active_session_count, restart_application, list_monitors, check_local_network, open_local_network_settings])
+        .invoke_handler(tauri::generate_handler![rustdesk_update::rustdesk_status, rustdesk_update::open_rustdesk_installer, create_desklet_shortcut, desklet::validate_vm_address, desklet::ping_vm, desklet::open_vm_desklet, list_profiles, save_profile, delete_profile, create_desktop_shortcut, save_password, load_password, forget_password, save_gateway_password, load_gateway_password, forget_gateway_password, connect_profile, start_vnc_session, start_ssh_session, write_ssh_session, resize_ssh_session, stop_ssh_session, close_terminal_session, minimize_terminal_window, take_pending_link, minimize_window, app_version, set_update_menu_label, menubar::get_app_settings, menubar::set_app_settings, menubar::set_tray_labels, menubar::reveal_main_window, active_session_count, restart_application, list_monitors, check_local_network, open_local_network_settings])
         .build(tauri::generate_context!())
         .expect("Fehler beim Start von RemoteDeskRDP");
     app.run(|app, event| {

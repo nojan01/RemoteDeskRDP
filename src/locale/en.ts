@@ -293,7 +293,7 @@ export const en: Record<string, string> = {
     "<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>",
 
   "license.rustdesk.h": "RustDesk 1.5.5 – License AGPL-3.0",
-  "license.rustdesk.body": "<p>© RustDesk contributors. Optional, separate, unmodified application. License in Resources/resources/licenses/RustDesk-AGPL.txt inside the app. Source</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.26/rustdesk-1.5.5-source.tar.gz</p>",
+  "license.rustdesk.body": "<p>© RustDesk contributors. Optional, separate, unmodified application. License in Resources/resources/licenses/RustDesk-AGPL.txt inside the app. Source</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.27/rustdesk-1.5.5-source.tar.gz</p>",
   "license.modules.h": "Modules used and their licences",
   "license.modules.body":
     "<p>RemoteDeskRDP ships the following third-party components. The full licence text of each project is authoritative.</p>" +
@@ -420,6 +420,13 @@ export const en: Record<string, string> = {
   "err.shortcutNameTaken": "There is no free name left on the desktop for the shortcut.",
   "err.shortcutUnsupported": "Desktop shortcuts are only available on macOS.",
   "menu.checkUpdates": "Check for Updates…",
+  "update.rdInstall": "Also install RustDesk {available}?",
+  "update.rdUpgrade": "Update RustDesk from {installed} to {available}?",
+  "update.rdOptional": "Accept to open the installer or official disk image. Decline to leave RustDesk unchanged.",
+  "update.rdCurrent": "RustDesk {installed} is up to date.",
+  "update.rdOffline": "RustDesk {installed} is installed. Online check unavailable.",
+  "update.rdLoading": "Downloading RustDesk…",
+  "update.rdFailed": "Could not check or download RustDesk. Try Check for Updates again.",
   "update.checking": "Checking for updates…",
   "update.upToDate": "RemoteDeskRDP {version} is up to date.",
   "update.available": "RemoteDeskRDP {version} is available (installed: {current}).",

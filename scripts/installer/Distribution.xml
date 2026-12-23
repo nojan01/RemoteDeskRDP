@@ -10,10 +10,10 @@
     <line choice="manager"/>
     <line choice="rustdesk"/>
   </choices-outline>
-  <choice id="manager" title="RemoteDeskRDP" description="Verbindungsverwaltung für macOS" start_selected="true" enabled="false">
+  <choice id="manager" title="RemoteDeskRDP" description="MANAGER_DESCRIPTION" start_selected="true" enabled="false">
     <pkg-ref id="com.nojan.remotedesk.pkg"/>
   </choice>
-  <choice id="rustdesk" title="RustDesk 1.5.5" description="Optionale Fernsteuerung. Bereits vorhandene Kopien in /Applications bleiben erhalten." start_selected="false" enabled="!system.files.fileExistsAtPath('/Applications/RustDesk.app')">
+  <choice id="rustdesk" title="RustDesk 1.5.5" description="RUSTDESK_DESCRIPTION" start_selected="false" enabled="!system.files.fileExistsAtPath('/Applications/RustDesk.app')">
     <pkg-ref id="com.nojan.remotedesk.rustdesk.pkg"/>
   </choice>
   <pkg-ref id="com.nojan.remotedesk.pkg">manager.pkg</pkg-ref>
