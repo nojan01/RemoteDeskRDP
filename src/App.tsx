@@ -70,9 +70,10 @@ function labelId(id: string) {
 const trustedLinksKey = "remotedesk.trustedLinks";
 /** Ein Vertrauen gilt nur für das Ziel, dem es ausgesprochen wurde: Ändert sich
  *  Protokoll, Host, Port, Benutzer oder Gateway, wird erneut nachgefragt. */
-function linkFingerprint(profile: RemoteProfile) {
+function linkFingerprint(profile: RemoteProfile, ssh?: RemoteProfile) {
   return JSON.stringify([
     profile.id, profile.protocol, profile.host, profile.username,
+    ...(profile.vmSsh ? [profile.vmSsh, profile.vmName, profile.vmWait, profile.vmStop, ssh?.host, ssh?.username, ssh?.sshPort] : []),
     ...(profile.protocol === "rustdesk" ? [profile.rustdeskMode, profile.rustdeskRelay,
       profile.rustdeskApproval, profile.rustdeskConfirm] : []),
     profile.rdpTcpPort, profile.vncPort, profile.sshPort,
@@ -89,8 +90,8 @@ function readTrustedLinks(): string[] {
     return Array.isArray(stored) ? stored.filter((item): item is string => typeof item === "string") : [];
   } catch { return []; }
 }
-function trustLink(profile: RemoteProfile) {
-  const fingerprint = linkFingerprint(profile);
+function trustLink(profile: RemoteProfile, ssh?: RemoteProfile) {
+  const fingerprint = linkFingerprint(profile, ssh);
   const others = readTrustedLinks().filter((item) => {
     try { return JSON.parse(item)[0] !== profile.id; } catch { return false; }
   });
@@ -360,11 +361,12 @@ export function App() {
       // Ein fremder Link darf nicht unbemerkt eine Verbindung aufbauen. Beim
       // ersten Mal wird nachgefragt; danach gilt das Profil als vertraut.
       const linked = profiles().find((item) => item.id === pending);
-      if (linked && !readTrustedLinks().includes(linkFingerprint(linked))) {
+      const ssh = profiles().find(p => p.id === linked?.vmSsh);
+      if (linked && !readTrustedLinks().includes(linkFingerprint(linked, ssh))) {
         await revealMainWindow().catch(() => {});
-        const target = `${linked.name} (${linked.protocol.toUpperCase()} ${linked.host})` + (linked.protocol === "rustdesk" ? " · " + t("rustdesk." + linked.rustdeskMode) : "");
+        const target = (linked.vmSsh ? `VirtualBox ${linked.vmName} @ ${ssh?.host ?? "?"} · ` : "") + `${linked.name} (${linked.protocol.toUpperCase()} ${linked.host})` + (linked.protocol === "rustdesk" ? " · " + t("rustdesk." + linked.rustdeskMode) : "");
         if (!(await confirmDialog(t("confirm.deepLink", { name: target })))) { setStatus({ key: "state.linkDeclined" }); return; }
-        if (await confirmDialog(t("confirm.deepLinkTrust", { name: linked.name }))) trustLink(linked);
+        if (await confirmDialog(t("confirm.deepLinkTrust", { name: linked.name }))) trustLink(linked, ssh);
       }
       // RDP und VNC laufen jeweils in einem eigenen Fenster. Nach einem
       // DualBeam-Aufruf kann die Profilverwaltung daher stets wegklappen.
@@ -585,6 +587,29 @@ export function App() {
           </div>
           <Show when={current().protocol === "rdp"}><div class="identity-toggle"><Toggle label={t("session.entraId")} checked={current().entraId} onChange={(value) => update("entraId", value)} /><Show when={current().entraId}><small>{t("session.entraIdNote")}</small></Show></div></Show>
         </section>
+
+        <Show when={["rustdesk", "rdp", "vnc"].includes(current().protocol)}>
+          <section class="section-card vm-options">
+            <div class="section-head"><div><span class="eyebrow">VirtualBox</span><h2>{t("vm.title")}</h2></div></div>
+            <label class="select-label">{t("vm.host")}
+              <select value={current().vmSsh} onChange={e => update("vmSsh", e.currentTarget.value)}>
+                <option value="">{t("vm.off")}</option>
+                <For each={profiles().filter(p => p.protocol === "ssh" && p.id !== current().id)}>{p =>
+                  <option value={p.id} selected={p.id === current().vmSsh}>{p.name} · {p.host}</option>}</For>
+                <Show when={current().vmSsh && !profiles().some(p => p.protocol === "ssh" && p.id === current().vmSsh)}>
+                  <option selected value={current().vmSsh}>{t("err.vmConfig")}</option>
+                </Show>
+              </select>
+            </label>
+            <p>{t("vm.help")}</p>
+            <Show when={current().vmSsh}>
+              <label>{t("vm.name")}<input value={current().vmName} onInput={e => update("vmName", e.currentTarget.value)} /></label>
+              <label>{t("vm.wait")}<input type="number" min="0" max="600" value={current().vmWait} onInput={e => update("vmWait", Number(e.currentTarget.value))} /></label>
+              <Toggle label={t("vm.stop")} checked={current().vmStop} onChange={v => update("vmStop", v)} />
+              <Show when={current().vmStop}><p>{t("vm.note")}</p></Show>
+            </Show>
+          </section>
+        </Show>
 
         <Show when={current().protocol !== "rustdesk"} fallback={
           <section class="section-card rustdesk-options">

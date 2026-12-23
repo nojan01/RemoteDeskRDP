@@ -2,6 +2,10 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.29 – 2026-12-23
+
+- Optionaler VirtualBox-Start per SSH für RustDesk, RDP und VNC mit Wartezeit und bestätigtem ACPI-Herunterfahren.
+
 ## 0.7.28 – 2026-12-23
 
 - RustDesk-Profile unterstützen Fernsteuerung, Dateiübertragung, Terminal, Kamera und TCP-Portweiterleitung. Pro Profil kannst du Relay erzwingen, Freigabe am Zielgerät anfragen, den Start lokal bestätigen und RemoteDeskRDP minimieren.
