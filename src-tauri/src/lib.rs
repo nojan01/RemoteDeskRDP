@@ -65,6 +65,16 @@ struct RemoteProfile {
     /// FreeRDP-Profil. Der Default hält diese Profile unverändert lauffähig.
     #[serde(default)]
     protocol: Protocol,
+    #[serde(default)]
+    rustdesk_mode: RustDeskMode,
+    #[serde(default)]
+    rustdesk_relay: bool,
+    #[serde(default)]
+    rustdesk_approval: bool,
+    #[serde(default)]
+    rustdesk_confirm: bool,
+    #[serde(default)]
+    rustdesk_minimize: bool,
     host: String,
     username: String,
     domain: String,
@@ -2232,6 +2242,35 @@ async fn connect_profile(app: tauri::AppHandle, profile: RemoteProfile) -> Resul
         .map_err(|error| err1("err.freerdpStart", error))?
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+enum RustDeskMode {
+    #[default]
+    Desktop,
+    Files,
+    Terminal,
+    Camera,
+    Tunnel,
+}
+
+fn rustdesk_arguments(profile: &RemoteProfile) -> Result<Vec<String>, String> {
+    let mode = match profile.rustdesk_mode {
+        RustDeskMode::Desktop => "--connect",
+        RustDeskMode::Files => "--file-transfer",
+        RustDeskMode::Terminal => "--terminal",
+        RustDeskMode::Camera => "--view-camera",
+        RustDeskMode::Tunnel => "--port-forward",
+    };
+    let mut args = vec![mode.to_owned(), rustdesk_id(&profile.host)?];
+    if profile.rustdesk_relay {
+        args.push("--relay".into());
+    }
+    if profile.rustdesk_approval {
+        args.push("--request-approval".into());
+    }
+    Ok(args)
+}
+
 fn rustdesk_id(input: &str) -> Result<String, String> {
     let id = input.replace(' ', "");
     if id.is_empty() || id.len() > 20 || !id.bytes().all(|b| b.is_ascii_digit()) {
@@ -2245,9 +2284,9 @@ fn connect_profile_blocking(app: &tauri::AppHandle, profile: RemoteProfile) -> R
     match profile.protocol {
         Protocol::Rdp => connect_rdp(app, &profile),
         Protocol::Rustdesk => {
-            let id = rustdesk_id(&profile.host)?;
             let status = Command::new("/usr/bin/open")
-                .args(["-n", "-a", "RustDesk", "--args", "--connect", &id])
+                .args(["-n", "-a", "RustDesk", "--args"])
+                .args(rustdesk_arguments(&profile)?)
                 .status()
                 .map_err(|_| "err.rustdeskStart".to_string())?;
             if !status.success() {
@@ -3445,6 +3484,42 @@ mod tests {
     }
 
     #[test]
+    fn rustdesk_old_profiles_and_independent_launch_options() {
+        let mut p = profile();
+        p.protocol = Protocol::Rustdesk;
+        p.host = "123 456 789".into();
+        let mut old = serde_json::to_value(&p).unwrap();
+        old.as_object_mut().unwrap().retain(|k, _| !k.starts_with("rustdesk"));
+        let original: RemoteProfile = serde_json::from_value(old.clone()).unwrap();
+        old["rustdeskMode"] = "--password".into();
+        assert!(serde_json::from_value::<RemoteProfile>(old).is_err());
+        for (mode, flag) in [
+            (RustDeskMode::Desktop, "--connect"),
+            (RustDeskMode::Files, "--file-transfer"),
+            (RustDeskMode::Terminal, "--terminal"),
+            (RustDeskMode::Camera, "--view-camera"),
+            (RustDeskMode::Tunnel, "--port-forward"),
+        ] {
+            for bits in 0..16 {
+                p.rustdesk_mode = mode;
+                p.rustdesk_relay = bits & 1 != 0;
+                p.rustdesk_approval = bits & 2 != 0;
+                p.rustdesk_confirm = bits & 4 != 0;
+                p.rustdesk_minimize = bits & 8 != 0;
+                let data = serde_json::to_vec(&p).unwrap();
+                let saved: RemoteProfile = serde_json::from_slice(&data).unwrap();
+                assert_eq!(saved.rustdesk_confirm, p.rustdesk_confirm);
+                assert_eq!(saved.rustdesk_minimize, p.rustdesk_minimize);
+                let mut expected = vec![flag, "123456789"];
+                if p.rustdesk_relay { expected.push("--relay"); }
+                if p.rustdesk_approval { expected.push("--request-approval"); }
+                assert_eq!(rustdesk_arguments(&saved).unwrap(), expected);
+            }
+        }
+        assert_eq!(rustdesk_arguments(&original).unwrap(), ["--connect", "123456789"]);
+    }
+
+    #[test]
     fn rustdesk_profiles_accept_formatted_ids_but_no_launch_options() {
         let mut p = profile();
         p.protocol = Protocol::Rustdesk;
@@ -3464,6 +3539,11 @@ mod tests {
             id: "id".into(),
             name: "Test".into(),
             protocol: Protocol::Rdp,
+            rustdesk_mode: RustDeskMode::Desktop,
+            rustdesk_relay: false,
+            rustdesk_approval: false,
+            rustdesk_confirm: false,
+            rustdesk_minimize: false,
             host: "192.168.8.103".into(),
             username: String::new(),
             domain: String::new(),

@@ -1,5 +1,6 @@
 import { t } from "./i18n";
 export type DisplayMode = "window" | "workarea" | "fullscreen";
+export const rustdeskModes = ["desktop", "files", "terminal", "camera", "tunnel"] as const;
 export type Protocol = "rdp" | "rustdesk" | "vnc" | "ssh" | "sftp" | "mosh";
 export type ResizeBehavior = "dynamic" | "scale" | "fixed";
 // FreeRDP nimmt nur diese Werte entgegen und bricht sonst mit einem Argumentfehler ab.
@@ -15,6 +16,11 @@ export type RemoteProfile = {
   id: string;
   name: string;
   protocol: Protocol;
+  rustdeskMode: typeof rustdeskModes[number];
+  rustdeskRelay: boolean;
+  rustdeskApproval: boolean;
+  rustdeskConfirm: boolean;
+  rustdeskMinimize: boolean;
   host: string;
   username: string;
   domain: string;
@@ -84,6 +90,11 @@ export const emptyProfile = (): RemoteProfile => ({
   // Vorbelegung folgt der Oberflaechensprache; ab dem Speichern ist es ein Datenwert.
   name: t("top.untitled"),
   protocol: "rdp",
+  rustdeskMode: "desktop",
+  rustdeskRelay: false,
+  rustdeskApproval: false,
+  rustdeskConfirm: false,
+  rustdeskMinimize: false,
   host: "",
   username: "",
   domain: "",
