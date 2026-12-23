@@ -2,6 +2,10 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.28 – 2026-12-23
+
+- RustDesk-Profile unterstützen Fernsteuerung, Dateiübertragung, Terminal, Kamera und TCP-Portweiterleitung. Pro Profil kannst du Relay erzwingen, Freigabe am Zielgerät anfragen, den Start lokal bestätigen und RemoteDeskRDP minimieren.
+
 ## 0.7.27 – 2026-12-23
 
 - Der macOS-Installer unterstützt Deutsch und Englisch. Nach dem Update kannst du RustDesk optional installieren oder aktualisieren. Über „Nach Updates suchen“ lässt sich die Prüfung jederzeit wiederholen.

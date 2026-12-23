@@ -15,7 +15,9 @@ The Apple Silicon .pkg installer optionally installs RustDesk 1.5.5 as a separat
 Create a RustDesk profile
 and enter the remote device's numeric ID. Spaces are optional. Connect from
 the editor, menu bar or a desktop shortcut. RustDesk handles authentication
-and screen sharing. RemoteDeskRDP passes only the ID to the client. The DMG and update archive contain RemoteDeskRDP only. On the first launch
+and screen sharing. Choose remote desktop, file transfer, terminal, camera or TCP forwarding per profile.
+You can force relay routing, request remote approval, confirm locally or minimize
+after launch. Only the ID and selected launch options are passed to RustDesk. The DMG and update archive contain RemoteDeskRDP only. On the first launch
 after an upgrade, or from Check for Updates, you can separately install RustDesk.
 The app checks the latest stable Apple Silicon release on GitHub. It opens
 the signed companion installer for 1.5.5 or the official RustDesk disk image

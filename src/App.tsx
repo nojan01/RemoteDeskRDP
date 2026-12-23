@@ -5,7 +5,7 @@ import { checkForUpdates, type UpdateReporter } from "./updater";
 import { listen } from "@tauri-apps/api/event";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { open } from "@tauri-apps/plugin-dialog";
-import { emptyProfile, resolutionPresets, type ColorDepth, type DisplayMode, type MonitorInfo, type Protocol, type RemoteProfile, type ResizeBehavior, type SharedFolder } from "./types";
+import { rustdeskModes, emptyProfile, resolutionPresets, type ColorDepth, type DisplayMode, type MonitorInfo, type Protocol, type RemoteProfile, type ResizeBehavior, type SharedFolder } from "./types";
 import { cycleLangMode, errMsg, getLangMode, langIcon, t } from "./i18n";
 import { cycleThemeMode, getThemeMode, themeIcon } from "./theme";
 import { SshTerminal } from "./SshTerminal";
@@ -73,6 +73,8 @@ const trustedLinksKey = "remotedesk.trustedLinks";
 function linkFingerprint(profile: RemoteProfile) {
   return JSON.stringify([
     profile.id, profile.protocol, profile.host, profile.username,
+    ...(profile.protocol === "rustdesk" ? [profile.rustdeskMode, profile.rustdeskRelay,
+      profile.rustdeskApproval, profile.rustdeskConfirm] : []),
     profile.rdpTcpPort, profile.vncPort, profile.sshPort,
     profile.gatewayEnabled, profile.gatewayHost, profile.gatewayPort,
     // Ein Link darf nicht unbemerkt die Administratorsitzung, eine andere
@@ -271,6 +273,23 @@ export function App() {
     await child.once("tauri://error", (event) => setStatus({ key: "state.connectFailed", error: String(event.payload) }));
   };
 
+  const launchExternal = async (profile: RemoteProfile) => {
+    const rustdesk = profile.protocol === "rustdesk";
+    if (rustdesk && profile.rustdeskConfirm) {
+      await revealMainWindow().catch(() => {});
+      if (!await confirmDialog(t("rustdesk.confirmStart", {
+        name: profile.name, id: profile.host, mode: t("rustdesk." + profile.rustdeskMode),
+      }))) {
+        setStatus({ key: "state.linkDeclined" });
+        return false;
+      }
+    }
+    await connectProfile(profile);
+    setStatus({ key: rustdesk ? "state.rustdeskStarted" : "state.connected", name: profile.name });
+    if (rustdesk && profile.rustdeskMinimize) await minimizeWindow().catch(() => {});
+    return true;
+  };
+
   /** Verbindet ein Profil, das von aussen angefordert wurde (Deep-Link aus
    *  DualBeam). Unbekannte Kennungen werden gemeldet statt still verworfen.
    *  Meldet zurück, ob die Sitzung wirklich anlief – nur dann darf sich das
@@ -293,8 +312,7 @@ export function App() {
         await openTerminalWindow(profile);
         setStatus({ key: "state.connected", name: profile.name });
       } else {
-        await connectProfile(profile);
-        setStatus({ key: profile.protocol === "rustdesk" ? "state.rustdeskStarted" : "state.connected", name: profile.name });
+        if (!await launchExternal(profile)) return null;
       }
       return profile;
     } catch (error) { setStatus({ key: "state.connectFailed", error }); void recheckAfterFailure(profile, error); return null; }
@@ -344,15 +362,15 @@ export function App() {
       const linked = profiles().find((item) => item.id === pending);
       if (linked && !readTrustedLinks().includes(linkFingerprint(linked))) {
         await revealMainWindow().catch(() => {});
-        const target = `${linked.name} (${linked.protocol.toUpperCase()} ${linked.host})`;
+        const target = `${linked.name} (${linked.protocol.toUpperCase()} ${linked.host})` + (linked.protocol === "rustdesk" ? " · " + t("rustdesk." + linked.rustdeskMode) : "");
         if (!(await confirmDialog(t("confirm.deepLink", { name: target })))) { setStatus({ key: "state.linkDeclined" }); return; }
         if (await confirmDialog(t("confirm.deepLinkTrust", { name: linked.name }))) trustLink(linked);
       }
       // RDP und VNC laufen jeweils in einem eigenen Fenster. Nach einem
       // DualBeam-Aufruf kann die Profilverwaltung daher stets wegklappen.
       const profile = await openById(pending);
-      if (profile) await minimizeWindow();
-      else await revealMainWindow().catch(() => {});
+      if (!profile) await revealMainWindow().catch(() => {});
+      else if (profile.protocol !== "rustdesk") await minimizeWindow();
     };
     await listen("deep-link-connect", () => void drainLink());
     await drainLink();
@@ -500,8 +518,7 @@ export function App() {
         await openTerminalWindow(profile);
         setStatus({ key: "state.connected", name: profile.name });
       } else {
-        await connectProfile(profile);
-        setStatus({ key: profile.protocol === "rustdesk" ? "state.rustdeskStarted" : "state.connected", name: profile.name });
+        await launchExternal(profile);
       }
     }
     catch (error) { setStatus({ key: "state.connectFailed", error }); void recheckAfterFailure(profile, error); }
@@ -569,7 +586,24 @@ export function App() {
           <Show when={current().protocol === "rdp"}><div class="identity-toggle"><Toggle label={t("session.entraId")} checked={current().entraId} onChange={(value) => update("entraId", value)} /><Show when={current().entraId}><small>{t("session.entraIdNote")}</small></Show></div></Show>
         </section>
 
-        <Show when={current().protocol !== "rustdesk"} fallback={<section class="section-card"><p>{t("rustdesk.note")}</p></section>}>
+        <Show when={current().protocol !== "rustdesk"} fallback={
+          <section class="section-card rustdesk-options">
+            <div class="section-head"><div><span class="eyebrow">RustDesk</span><h2>{t("rustdesk.title")}</h2></div></div>
+            <label class="select-label"><span>{t("rustdesk.mode")}</span>
+              <select value={current().rustdeskMode} onChange={(e) => update("rustdeskMode", e.currentTarget.value as RemoteProfile["rustdeskMode"])}>
+                <For each={rustdeskModes}>{mode => <option value={mode}>{t("rustdesk." + mode)}</option>}</For>
+              </select>
+            </label>
+            <p>{t("rustdesk.hint." + current().rustdeskMode)}</p>
+            <div class="toggle-grid">
+              <Toggle label={t("rustdesk.relay")} checked={current().rustdeskRelay} onChange={v => update("rustdeskRelay", v)} />
+              <Toggle label={t("rustdesk.approval")} checked={current().rustdeskApproval} onChange={v => update("rustdeskApproval", v)} />
+              <Toggle label={t("rustdesk.confirm")} checked={current().rustdeskConfirm} onChange={v => update("rustdeskConfirm", v)} />
+              <Toggle label={t("rustdesk.minimize")} checked={current().rustdeskMinimize} onChange={v => update("rustdeskMinimize", v)} />
+            </div>
+            <p>{t("rustdesk.note")}</p>
+          </section>
+        }>
         <section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("transport.eyebrow")}</span><h2>{t("transport.title")}</h2></div><span class="secure-note">{t("transport.fallback")}</span></div>
           <Show when={current().protocol === "rdp"} fallback={<Show when={current().protocol === "vnc"} fallback={<><div class="port-row"><Port label={t("terminal.port")} value={current().sshPort} onChange={(value) => update("sshPort", value)} /><label class="port"><span>{t("ssh.terminal")}</span><select value={current().sshTerminal} onChange={(event) => update("sshTerminal", event.currentTarget.value)}><option value="xterm-256color">{t("ssh.terminal.xterm256")}</option><option value="xterm">{t("ssh.terminal.xterm")}</option><option value="screen-256color">{t("ssh.terminal.screen")}</option><option value="tmux-256color">{t("ssh.terminal.tmux")}</option><option value="vt100">{t("ssh.terminal.vt100")}</option><option value="linux">{t("ssh.terminal.linux")}</option></select></label></div><p>{current().protocol === "sftp" ? t("sftp.note") : current().protocol === "mosh" ? t("mosh.note") : t("ssh.terminalNote")}</p></>}><div class="port-row"><Port label="VNC" value={current().vncPort} onChange={(value) => update("vncPort", value)} /></div><p>{t("vnc.note")}</p></Show>}><div class="port-row"><Port label="RDP TCP" value={current().rdpTcpPort} onChange={(value) => update("rdpTcpPort", value)} /><Port label="RDP UDP" value={current().rdpUdpPort} onChange={(value) => update("rdpUdpPort", value)} /><Toggle label={t("transport.udpPreferred")} checked={current().udpPreferred} onChange={(value) => update("udpPreferred", value)} /><Toggle label={t("transport.autoReconnect")} checked={current().autoReconnect} onChange={(value) => update("autoReconnect", value)} /></div><p>{t("transport.note")}</p></Show>
           <Show when={current().protocol === "ssh"}>
