@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>RemoteDeskRDP</title>
+  <options customize="always" require-scripts="true" hostArchitectures="arm64"/>
+  <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+  <allowed-os-versions><os-version min="26.0"/></allowed-os-versions>
+  <welcome file="welcome.html"/>
+  <license file="licenses.txt"/>
+  <choices-outline>
+    <line choice="manager"/>
+    <line choice="rustdesk"/>
+  </choices-outline>
+  <choice id="manager" title="RemoteDeskRDP" description="Verbindungsverwaltung für macOS" start_selected="true" enabled="false">
+    <pkg-ref id="com.nojan.remotedesk.pkg"/>
+  </choice>
+  <choice id="rustdesk" title="RustDesk 1.5.5" description="Optionale Fernsteuerung. Bereits vorhandene Kopien in /Applications bleiben erhalten." start_selected="false" enabled="!system.files.fileExistsAtPath('/Applications/RustDesk.app')">
+    <pkg-ref id="com.nojan.remotedesk.rustdesk.pkg"/>
+  </choice>
+  <pkg-ref id="com.nojan.remotedesk.pkg">manager.pkg</pkg-ref>
+  <pkg-ref id="com.nojan.remotedesk.rustdesk.pkg">rustdesk.pkg</pkg-ref>
+</installer-gui-script>

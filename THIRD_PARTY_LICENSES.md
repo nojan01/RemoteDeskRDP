@@ -1,5 +1,14 @@
 # Mitgelieferte Fremdkomponenten und ihre Lizenzen
 
+## RustDesk 1.5.5 (AGPL-3.0)
+
+© RustDesk contributors. Optional unmodified standalone macOS arm64 application in
+`/Applications/RustDesk.app`. RemoteDeskRDP (MIT) invokes it via
+`--connect`. [License](src-tauri/resources/licenses/RustDesk-AGPL.txt) ·
+[Upstream](https://github.com/rustdesk/rustdesk/tree/1.5.5) ·
+[Source including submodule and build scripts](https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.26/rustdesk-1.5.5-source.tar.gz).
+
+
 RemoteDeskRDP liefert 21 Bibliotheken mit. Maßgeblich ist jeweils der
 vollständige Lizenztext des Projekts. Alle Texte liegen dem Programm bei, im
 Programmpaket unter

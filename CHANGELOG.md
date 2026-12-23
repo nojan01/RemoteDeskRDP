@@ -2,6 +2,10 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.26 – 2026-12-23
+
+- Das signierte macOS-Installationspaket (.pkg) bietet unter „Anpassen“ RustDesk 1.5.5 als optionale Anwendung an. Standardmäßig wird nur RemoteDeskRDP installiert. DMG und automatische Updates enthalten ausschließlich RemoteDeskRDP und lassen eine bestehende RustDesk-Installation unverändert.
+
 ## 0.7.25 – 2026-12-23
 
 - RustDesk als neuer Verbindungstyp. Die numerische Geräte-ID kann mit oder ohne Leerzeichen gespeichert werden.

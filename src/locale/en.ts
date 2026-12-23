@@ -97,10 +97,10 @@ export const en: Record<string, string> = {
   "field.passwordNote": "Never stored in the profile or passed as a process argument.",
   "protocol.rustdesk": "RustDesk (external app)",
   "field.rustdeskId": "RustDesk ID",
-  "rustdesk.note": "Install RustDesk on this Mac. Manage passwords and access permissions in RustDesk.",
+  "rustdesk.note": "RustDesk is optional in the macOS installer. Manage passwords and permissions in RustDesk.",
   "state.rustdeskStarted": "Connection request for {name} sent to RustDesk.",
   "err.rustdeskId": "Enter a numeric RustDesk ID.",
-  "err.rustdeskStart": "Could not launch RustDesk. Install RustDesk in Applications on this Mac.",
+  "err.rustdeskStart": "Could not start RustDesk. Select RustDesk under Customize in the installer.",
   "protocol.rdp": "RDP (Remote Desktop)",
   "protocol.vnc": "VNC (integrated session)",
   "protocol.ssh": "SSH (terminal)",
@@ -292,6 +292,8 @@ export const en: Record<string, string> = {
     "<p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>" +
     "<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>",
 
+  "license.rustdesk.h": "RustDesk 1.5.5 – License AGPL-3.0",
+  "license.rustdesk.body": "<p>© RustDesk contributors. Optional, separate, unmodified application. License in Resources/resources/licenses/RustDesk-AGPL.txt inside the app. Source</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.26/rustdesk-1.5.5-source.tar.gz</p>",
   "license.modules.h": "Modules used and their licences",
   "license.modules.body":
     "<p>RemoteDeskRDP ships the following third-party components. The full licence text of each project is authoritative.</p>" +

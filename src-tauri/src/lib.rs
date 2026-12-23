@@ -2244,10 +2244,9 @@ fn connect_profile_blocking(app: &tauri::AppHandle, profile: RemoteProfile) -> R
     match profile.protocol {
         Protocol::Rdp => connect_rdp(app, &profile),
         Protocol::Rustdesk => {
-            // A fresh invocation forwards --connect to a running RustDesk instance.
+            let id = rustdesk_id(&profile.host)?;
             let status = Command::new("/usr/bin/open")
-                .args(["-n", "-a", "RustDesk", "--args", "--connect"])
-                .arg(rustdesk_id(&profile.host)?)
+                .args(["-n", "-a", "RustDesk", "--args", "--connect", &id])
                 .status()
                 .map_err(|_| "err.rustdeskStart".to_string())?;
             if !status.success() {
