@@ -294,7 +294,7 @@ export const de: Record<string, string> = {
     "<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>",
 
   "license.rustdesk.h": "RustDesk 1.5.5 – Lizenz AGPL-3.0",
-  "license.rustdesk.body": "<p>© RustDesk contributors. Optionale, eigenständige, unveränderte Anwendung. Lizenztext im App-Paket unter Resources/resources/licenses/RustDesk-AGPL.txt. Quellcode</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.26/rustdesk-1.5.5-source.tar.gz</p>",
+  "license.rustdesk.body": "<p>© RustDesk contributors. Optionale, eigenständige, unveränderte Anwendung. Lizenztext im App-Paket unter Resources/resources/licenses/RustDesk-AGPL.txt. Quellcode</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.27/rustdesk-1.5.5-source.tar.gz</p>",
   "license.modules.h": "Verwendete Module und deren Lizenzen",
   "license.modules.body":
     "<p>RemoteDeskRDP liefert die folgenden Fremdkomponenten mit. Maßgeblich ist jeweils der vollständige Lizenztext des Projekts.</p>" +
@@ -421,6 +421,13 @@ export const de: Record<string, string> = {
   "err.shortcutNameTaken": "Auf dem Schreibtisch ist kein freier Name für die Verknüpfung mehr.",
   "err.shortcutUnsupported": "Schreibtisch-Verknüpfungen gibt es nur unter macOS.",
   "menu.checkUpdates": "Nach Updates suchen …",
+  "update.rdInstall": "RustDesk {available} zusätzlich installieren?",
+  "update.rdUpgrade": "RustDesk von {installed} auf {available} aktualisieren?",
+  "update.rdOptional": "Bei Zustimmung öffnet sich das Installationspaket oder das offizielle Disk-Image. Bei Ablehnung bleibt RustDesk unverändert.",
+  "update.rdCurrent": "RustDesk {installed} ist aktuell.",
+  "update.rdOffline": "RustDesk {installed} ist installiert. Online-Prüfung derzeit nicht möglich.",
+  "update.rdLoading": "RustDesk wird geladen …",
+  "update.rdFailed": "RustDesk konnte nicht geprüft oder geladen werden. Bitte versuche es über „Nach Updates suchen“ erneut.",
   "update.checking": "Suche nach Updates …",
   "update.upToDate": "RemoteDeskRDP {version} ist aktuell.",
   "update.available": "RemoteDeskRDP {version} ist verfügbar (installiert: {current}).",

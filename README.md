@@ -15,7 +15,11 @@ The Apple Silicon .pkg installer optionally installs RustDesk 1.5.5 as a separat
 Create a RustDesk profile
 and enter the remote device's numeric ID. Spaces are optional. Connect from
 the editor, menu bar or a desktop shortcut. RustDesk handles authentication
-and screen sharing. RemoteDeskRDP passes only the ID to the client. The DMG and in-app updater only install RemoteDeskRDP. RustDesk updates independently.
+and screen sharing. RemoteDeskRDP passes only the ID to the client. The DMG and update archive contain RemoteDeskRDP only. On the first launch
+after an upgrade, or from Check for Updates, you can separately install RustDesk.
+The app checks the latest stable Apple Silicon release on GitHub. It opens
+the signed companion installer for 1.5.5 or the official RustDesk disk image
+for newer releases. Declining leaves RustDesk untouched.
 
 The interface is available in German and English. Credentials stay in the
 macOS Keychain; profile files never contain passwords.
@@ -158,11 +162,11 @@ Releasing an update:
 3. Run `npm run tauri:build` and `scripts/notarize.sh`. Step 6 packs the
    notarized, stapled app as `RemoteDeskRDP.app.tar.gz`, signs it and writes
    `latest.json` to `src-tauri/target/release/bundle/updater/`.
-4. Run `scripts/build-installer.sh` and `scripts/test-installer.sh`. Submit the signed
-   .pkg to Apple with notarytool, staple its ticket and verify with Gatekeeper.
+4. Run `scripts/build-installer.sh` and `scripts/test-installer.sh`. Submit both signed
+   .pkg files to Apple with notarytool, staple its ticket and verify with Gatekeeper.
    The installer and matching RustDesk source archive are in
    `src-tauri/target/release/bundle/installer/`.
-5. Upload the installer and source archive plus the three updater files and DMG to the GitHub release
+5. Upload both installers and source archive plus the three updater files and DMG to the GitHub release
    `vX.Y.Z` and publish it. Installed copies find it through
    `releases/latest/download/latest.json`.
 

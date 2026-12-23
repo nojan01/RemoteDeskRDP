@@ -35,3 +35,17 @@ for app in RemoteDeskRDP RustDesk; do
 done
 test -z "$(find "$tmp/expanded" -path '*/RemoteDeskRDP.app/*/RustDesk.app')"
 echo "Installer choices and signed apps verified"
+for lang in de en; do
+  dir="$tmp/expanded/Resources/$lang.lproj"
+  grep -q "lang=\"$lang\"" "$dir/welcome.html"
+  plutil -lint "$dir/Localizable.strings"
+  grep -q 'GNU AFFERO GENERAL PUBLIC LICENSE' "$dir/licenses.txt"
+done
+companion="$(dirname "$pkg")/RustDesk-1.5.5-aarch64.pkg"
+pkgutil --check-signature "$companion" | grep -F 'Developer ID Installer: Norbert Jander (TXF2V79Z6N)'
+pkgutil --expand-full "$companion" "$tmp/optional"
+test -z "$(find "$tmp/optional" -name RemoteDeskRDP.app)"
+client=$(find "$tmp/optional" -type d -name RustDesk.app)
+codesign --verify --deep --strict "$client"
+spctl -a -vv -t exec "$client"
+test "$(plutil -extract CFBundleShortVersionString raw -o - "$client/Contents/Info.plist")" = 1.5.5
