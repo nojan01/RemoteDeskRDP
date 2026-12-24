@@ -21,7 +21,7 @@ type Status = { key: string; name?: string; error?: unknown; params?: Record<str
 
 /** Reihenfolge der Hilfeabschnitte; die Texte stehen in den Wörterbüchern. */
 const helpSections = [
-  "targets", "ports", "vnc", "ssh", "sftp", "mosh", "gateway", "udp", "reconnect", "display", "files", "folders",
+  "targets", "wake", "macWake", "rustBoot", "virtual", "ports", "vnc", "ssh", "sftp", "mosh", "gateway", "udp", "reconnect", "display", "files", "folders",
   "limits", "printer", "smartcard", "video", "microphone", "admin", "signin", "entra", "multimon", "scaling", "keyboard", "security", "localNetwork", "appearance", "menubar", "dualbeam",
 ] as const;
 
@@ -69,6 +69,7 @@ const trustedLinksKey = "remotedesk.trustedLinks";
 function linkFingerprint(profile: RemoteProfile, ssh?: RemoteProfile, targets?: RemoteProfile[]) {
   return JSON.stringify([
     profile.id, profile.protocol, profile.host, profile.username,
+    ...(["rdp","vnc"].includes(profile.protocol) && profile.pc?.direct ? [profile.pc.mac,profile.pc.broadcast,profile.rdpTcpPort,profile.vncPort] : []),
     ...(profile.vmSsh ? [profile.vmSsh, profile.vmName, profile.vmWait, profile.vmStop, ssh?.host, ssh?.username, ssh?.sshPort] : []),
     ...(profile.protocol === "rustdesk" ? [profile.rustdeskMode, profile.rustdeskRelay,
       profile.rustdeskApproval, profile.rustdeskConfirm] : []),
@@ -289,7 +290,8 @@ export function App() {
     setBootTarget(boot ? `${boot.username.trim()}@${boot.host.trim()}:${boot.sshPort}` : profile.name);
     const step = (action: string, passphrase?: string) =>
       invoke<string>("pc_step", {profileId:profile.id, action, endpoint:bootTarget(), passphrase});
-    setBootState("pc.wait");
+    const direct = profile.protocol !== "rustdesk";
+    setBootState(direct ? "pc.directWait" : "pc.wait");
     try {
       await revealMainWindow().catch(() => {});
       const deadline = Date.now() + 600000;
@@ -300,7 +302,7 @@ export function App() {
         const state = await step("probe");
         if (cancelled) return false;
         if (state === "ready") {
-          if (waited && cfg.delay) {
+          if (!direct && waited && cfg.delay) {
             setBootState("pc.delayWait");
             for (let i=0; i<cfg.delay && !cancelled; i++) await new Promise(r=>setTimeout(r,1000));
           }
@@ -323,7 +325,7 @@ export function App() {
         }
         if (!cancelled) await new Promise(r=>setTimeout(r,1500));
       }
-      if (!cancelled) throw new Error("err.pcTimeout");
+      if (!cancelled) throw new Error(direct ? "err.directTimeout" : "err.pcTimeout");
       return false;
     } finally { setBootState(""); answer = undefined; }
   };
@@ -339,7 +341,7 @@ export function App() {
         return false;
       }
     }
-    if (rustdesk && profile.pc?.system && !await startPc(profile)) {
+    if (((rustdesk && profile.pc?.system) || (profile.protocol === "rdp" && profile.pc?.direct)) && !await startPc(profile)) {
       setStatus({key:"state.linkDeclined"}); return false;
     }
     if (rustdesk && profile.vmSsh && profile.vmConsole) setStatus({ key: "vm.unlock" });
@@ -365,6 +367,7 @@ export function App() {
     setStatus({ key: "state.connecting" });
     try {
       if (profile.protocol === "vnc") {
+        if (profile.pc?.direct && !await startPc(profile)) { setStatus({key:"state.linkDeclined"}); return null; }
         await openVncWindow(profile);
         setStatus({ key: "state.vncWindowOpened", name: profile.name });
       } else if (["ssh", "sftp", "mosh"].includes(profile.protocol)) {
@@ -582,6 +585,7 @@ export function App() {
     try {
       profile = await persist();
       if (profile.protocol === "vnc") {
+        if (profile.pc?.direct && !await startPc(profile)) { setStatus({key:"state.linkDeclined"}); return; }
         await openVncWindow(profile);
         setStatus({ key: "state.vncWindowOpened", name: profile.name });
       } else if (["ssh", "sftp", "mosh"].includes(profile.protocol)) {
@@ -664,7 +668,10 @@ export function App() {
                 update("shareGuest","");
                 update("shareWrite",false);
               }
-              if (next !== current().protocol) update("resizeGuest","");
+              if (next !== current().protocol) {
+                update("resizeGuest","");
+                update("pc",emptyProfile().pc);
+              }
               if (next === "vrde") {
                 update("entraId", false);
                 update("gatewayEnabled", false);
@@ -683,6 +690,18 @@ export function App() {
           <Show when={current().protocol === "rdp"}><div class="identity-toggle"><Toggle label={t("session.entraId")} checked={current().entraId} onChange={(value) => update("entraId", value)} /><Show when={current().entraId}><small>{t("session.entraIdNote")}</small></Show></div></Show>
         </section>
 
+        <Show when={["rdp","vnc"].includes(current().protocol)}>
+          <section class="section-card pc-options">
+            <Toggle label={t("pc.direct")} checked={!!current().pc?.direct} onChange={direct => changePc({direct})} />
+            <Show when={current().pc?.direct}>
+              <div class="field-grid">
+                <label><span>{t("pc.directMac")}</span><input placeholder="00:11:22:33:44:55" value={config().mac} onInput={e=>changePc({mac:e.currentTarget.value.trim()})}/></label>
+                <label><span>{t("pc.broadcast")}</span><input placeholder="192.168.8.255" value={config().broadcast} onInput={e=>changePc({broadcast:e.currentTarget.value.trim()})}/></label>
+              </div>
+              <p>{t("pc.directNote")}</p>
+            </Show>
+          </section>
+        </Show>
         <Show when={current().protocol==="rustdesk" && !current().vmSsh}>
           <section class="section-card pc-options">
             <div class="section-head"><h2>{t("pc.title")}</h2></div>

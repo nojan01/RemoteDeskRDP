@@ -455,6 +455,9 @@ fn validate_shared_folder(folder: &SharedFolder) -> Result<(), String> {
 fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
     vbox::validate(profile)?;
     reverse_share::validate(profile)?;
+    if matches!(profile.protocol, Protocol::Rdp | Protocol::Vnc) {
+        pc::validate(profile)?;
+    }
     if profile.id.trim().is_empty() || profile.name.trim().is_empty() {
         return Err("err.profileNeedsIdAndName".into());
     }
@@ -3629,7 +3632,7 @@ mod tests {
         }
     }
 
-    fn profile() -> RemoteProfile {
+    pub(super) fn profile() -> RemoteProfile {
         RemoteProfile {
             id: "id".into(),
             name: "Test".into(),

@@ -16,7 +16,7 @@ export type RemoteProfile = {
   id: string;
   name: string;
   protocol: Protocol;
-  pc: {system:string; unlock:string; mac:string; broadcast:string; delay:number};
+  pc: {direct?:boolean; system:string; unlock:string; mac:string; broadcast:string; delay:number};
   vmConsole: string; vmGuest: string; vmSsh: string; vmName: string; vmWait: number; vmStop: boolean;
   rustdeskMode: typeof rustdeskModes[number];
   rustdeskRelay: boolean;

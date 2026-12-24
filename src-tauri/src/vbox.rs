@@ -147,8 +147,12 @@ esac
 }
 
 pub(super) fn ready(guest: &RemoteProfile) -> bool {
+    port_ready(&guest.host, guest.ssh_port)
+}
+
+pub(super) fn port_ready(host: &str, port: u16) -> bool {
     use std::net::{TcpStream, ToSocketAddrs};
-    (guest.host.trim(), guest.ssh_port)
+    (host.trim().trim_matches(['[', ']']), port)
         .to_socket_addrs()
         .is_ok_and(|mut addresses| {
             addresses.any(|address| {
