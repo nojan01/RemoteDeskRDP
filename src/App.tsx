@@ -50,11 +50,6 @@ const windowsTimezones = [
 /** Reihenfolge der Lizenzabschnitte; die Texte stehen in den Wörterbüchern. */
 const licenseSections = ["mit", "rustdesk", "modules", "novnc", "source", "freerdp"] as const;
 
-function readPort(value: string, fallback: number) {
-  const number = Number(value);
-  return Number.isInteger(number) && number > 0 && number < 65536 ? number : fallback;
-}
-
 /** FreeRDP lehnt ungerade Kantenlängen ab, deshalb wird hier gerundet. */
 function readPixels(value: string, fallback: number) {
   const number = Math.round(Number(value) / 2) * 2;
@@ -77,6 +72,8 @@ function linkFingerprint(profile: RemoteProfile, ssh?: RemoteProfile, targets?: 
     ...(profile.protocol === "rustdesk" ? [profile.rustdeskMode, profile.rustdeskRelay,
       profile.rustdeskApproval, profile.rustdeskConfirm] : []),
     ...(profile.vmConsole ? [profile.vmConsole, profile.vmGuest, targets?.filter(p => p.id === profile.vmConsole || p.id === profile.vmGuest).map(p => [p.id, p.protocol, p.host, p.username, p.rdpTcpPort, p.sshPort, p.gatewayEnabled, p.gatewayHost, p.gatewayPort])] : []),
+    ...(profile.protocol === "vrde" && profile.shareGuest ? [profile.shareGuest, profile.shareWrite, profile.sshFolders,
+      targets?.filter(p => p.id === profile.shareGuest).map(p => [p.host,p.username,p.sshPort])] : []),
     profile.rdpTcpPort, profile.vncPort, profile.sshPort,
     profile.gatewayEnabled, profile.gatewayHost, profile.gatewayPort,
     // Ein Link darf nicht unbemerkt die Administratorsitzung, eine andere
@@ -386,6 +383,9 @@ export function App() {
       const profile = await openById(event.payload, dirty());
       if (!profile) await revealMainWindow().catch(() => {});
     });
+    await listen<{ id: string; message: string }>("share-failed", event => {
+      setStatus({key: event.payload.message});
+    });
     await listen<{ id: string; message: string }>("session-failed", (event) => {
       void revealMainWindow().catch(() => {});
       setStatus({ key: "state.connectFailed", error: event.payload.message });
@@ -434,23 +434,26 @@ export function App() {
     setCurrent((profile) => ({ ...profile, [field]: value }));
     setDirty(true);
   };
-  const setFolders = (folders: SharedFolder[]) => update("sharedFolders", folders);
+  const vrde = () => current().protocol === "vrde";
+  const graphicalRdp = () => vrde() || current().protocol === "rdp";
+  const activeFolders = () => vrde() ? current().sshFolders : current().sharedFolders;
+  const setFolders = (folders: SharedFolder[]) => update(vrde() ? "sshFolders" : "sharedFolders", folders);
   /** FreeRDP trennt Name und Pfad am Komma, deshalb darf keines im Namen landen. */
   const addFolder = async () => {
     const chosen = await open({ directory: true, multiple: false, title: t("session.pickFolder") });
     if (typeof chosen !== "string") return;
     const fallback = t("session.shareFallbackName");
     const base = chosen.split("/").filter(Boolean).pop() ?? fallback;
-    const folders = current().sharedFolders;
+    const folders = activeFolders();
     if (folders.some((folder) => folder.path === chosen)) { setStatus({ key: "state.folderTwice" }); return; }
     let name = base.replace(/,/g, " ").trim() || fallback;
     while (folders.some((folder) => folder.name === name)) name = `${name}_`;
     setFolders([...folders, { name, path: chosen }]);
   };
   const renameFolder = (index: number, name: string) =>
-    setFolders(current().sharedFolders.map((folder, position) => (position === index ? { ...folder, name } : folder)));
+    setFolders(activeFolders().map((folder, position) => (position === index ? { ...folder, name } : folder)));
   const removeFolder = (index: number) =>
-    setFolders(current().sharedFolders.filter((_, position) => position !== index));
+    setFolders(activeFolders().filter((_, position) => position !== index));
   const selectProfile = async (profile: RemoteProfile) => {
     resetMonitors();
     setCurrent(profile); setSelectedId(profile.id); setDirty(false);
@@ -481,6 +484,7 @@ export function App() {
     // Fehlercode statt Satz – die Oberfläche übersetzt ihn wie die des Backends.
     if (profile.protocol === "rustdesk" && !profile.host.trim()) throw new Error("err.rustdeskId");
     if (!profile.name.trim() || !profile.host.trim()) throw new Error("err.nameAndHostRequired");
+    if (document.querySelector("input[data-network-port]:invalid")) throw new Error("err.portRange");
     const saved = await saveProfile({ ...profile, updatedAt: new Date().toISOString() });
     const isNew = saved.id !== selectedId();
     if (profile.protocol !== "rustdesk" && password() && (isNew || password() !== storedPassword)) { await savePassword(saved.id, password()); storedPassword = password(); }
@@ -579,10 +583,17 @@ export function App() {
                 update("host", "");
                 setGatewayPassword("");
               }
-              update("protocol", next); setPassword(""); setRevealPassword(false); }}><option value="rdp">{t("protocol.rdp")}</option><option value="rustdesk">{t("protocol.rustdesk")}</option><option value="vnc">{t("protocol.vnc")}</option><option value="ssh">{t("protocol.ssh")}</option><option value="sftp">{t("protocol.sftp")}</option><option value="mosh">{t("protocol.mosh")}</option></select></label>
+              if (next === "vrde") {
+                update("entraId", false);
+                update("gatewayEnabled", false);
+                if (current().rdpTcpPort === 3389) update("rdpTcpPort", 5001);
+                if (current().vmWait === 30) update("vmWait", 3);
+              }
+              if (!(graphicalRdp() && ["vrde","rdp"].includes(next))) setPassword("");
+              update("protocol", next); setRevealPassword(false); }}><option value="rdp">{t("protocol.rdp")}</option><option value="vrde">{t("protocol.vrde")}</option><option value="rustdesk">{t("protocol.rustdesk")}</option><option value="vnc">{t("protocol.vnc")}</option><option value="ssh">{t("protocol.ssh")}</option><option value="sftp">{t("protocol.sftp")}</option><option value="mosh">{t("protocol.mosh")}</option></select></label>
             <label class="wide"><span>{t(current().protocol === "rustdesk" ? "field.rustdeskId" : "field.host")}</span><input value={current().host} onInput={(event) => update("host", event.currentTarget.value)} placeholder={current().protocol === "rustdesk" ? "123 456 789" : t("field.hostPlaceholder")} /></label>
             <Show when={current().protocol !== "vnc" && current().protocol !== "rustdesk"}><label><span>{t("field.username")}</span><input value={current().username} onInput={(event) => update("username", event.currentTarget.value)} placeholder={current().entraId ? t("field.entraIdUser") : t("field.optional")} /></label>
-              <Show when={current().protocol === "rdp"}>
+              <Show when={graphicalRdp()}>
               <label><span>{t("field.domain")}</span><input value={current().domain} disabled={current().entraId} onInput={(event) => update("domain", event.currentTarget.value)} placeholder={t("field.optional")} /></label>
               <label class="wide"><span>{t("field.password")}</span><div class="password-input"><input type={revealPassword() ? "text" : "password"} value={password()} disabled={current().entraId} onInput={(event) => setPassword(event.currentTarget.value)} placeholder={t("field.passwordPlaceholder")} /><button type="button" disabled={current().entraId} onClick={() => setRevealPassword((value) => !value)}>{revealPassword() ? t("action.hide") : t("action.reveal")}</button><Show when={password()}><button type="button" onClick={() => void clearPassword()}>{t("action.remove")}</button></Show></div><small>{current().entraId ? t("field.entraIdPasswordNote") : t("field.passwordNote")}</small></label></Show>
               </Show>
@@ -590,7 +601,7 @@ export function App() {
           <Show when={current().protocol === "rdp"}><div class="identity-toggle"><Toggle label={t("session.entraId")} checked={current().entraId} onChange={(value) => update("entraId", value)} /><Show when={current().entraId}><small>{t("session.entraIdNote")}</small></Show></div></Show>
         </section>
 
-        <Show when={["rustdesk", "rdp", "vnc"].includes(current().protocol)}>
+        <Show when={["rustdesk", "rdp", "vrde", "vnc"].includes(current().protocol)}>
           <section class="section-card vm-options">
             <div class="section-head"><div><span class="eyebrow">VirtualBox</span><h2>{t("vm.title")}</h2></div></div>
             <label class="select-label">{t("vm.host")}
@@ -610,7 +621,7 @@ export function App() {
                 <label class="select-label">{t("vm.console")}
                   <select value={current().vmConsole} onChange={e => update("vmConsole", e.currentTarget.value)}>
                     <option value="">{t("vm.off")}</option>
-                    <For each={profiles().filter(p => p.protocol === "rdp" && p.id !== current().id)}>{p =>
+                    <For each={profiles().filter(p => ["rdp","vrde"].includes(p.protocol) && p.id !== current().id)}>{p =>
                       <option selected={current().vmConsole === p.id} value={p.id}>{p.name} · {p.host}:{p.rdpTcpPort}</option>}</For>
                   </select>
                 </label>
@@ -650,8 +661,15 @@ export function App() {
             <p>{t("rustdesk.note")}</p>
           </section>
         }>
+        <Show when={!vrde()} fallback={
+          <section class="section-card">
+            <div class="port-row"><Port profileId={current().id} label={t("vrde.port")} value={current().rdpTcpPort} onChange={v => update("rdpTcpPort", v)} />
+              <Toggle label={t("transport.autoReconnect")} checked={current().autoReconnect} onChange={v => update("autoReconnect",v)} />
+            </div><p>{t("vrde.help")}</p>
+          </section>
+        }>
         <section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("transport.eyebrow")}</span><h2>{t("transport.title")}</h2></div><span class="secure-note">{t("transport.fallback")}</span></div>
-          <Show when={current().protocol === "rdp"} fallback={<Show when={current().protocol === "vnc"} fallback={<><div class="port-row"><Port label={t("terminal.port")} value={current().sshPort} onChange={(value) => update("sshPort", value)} /><label class="port"><span>{t("ssh.terminal")}</span><select value={current().sshTerminal} onChange={(event) => update("sshTerminal", event.currentTarget.value)}><option value="xterm-256color">{t("ssh.terminal.xterm256")}</option><option value="xterm">{t("ssh.terminal.xterm")}</option><option value="screen-256color">{t("ssh.terminal.screen")}</option><option value="tmux-256color">{t("ssh.terminal.tmux")}</option><option value="vt100">{t("ssh.terminal.vt100")}</option><option value="linux">{t("ssh.terminal.linux")}</option></select></label></div><p>{current().protocol === "sftp" ? t("sftp.note") : current().protocol === "mosh" ? t("mosh.note") : t("ssh.terminalNote")}</p></>}><div class="port-row"><Port label="VNC" value={current().vncPort} onChange={(value) => update("vncPort", value)} /></div><p>{t("vnc.note")}</p></Show>}><div class="port-row"><Port label="RDP TCP" value={current().rdpTcpPort} onChange={(value) => update("rdpTcpPort", value)} /><Port label="RDP UDP" value={current().rdpUdpPort} onChange={(value) => update("rdpUdpPort", value)} /><Toggle label={t("transport.udpPreferred")} checked={current().udpPreferred} onChange={(value) => update("udpPreferred", value)} /><Toggle label={t("transport.autoReconnect")} checked={current().autoReconnect} onChange={(value) => update("autoReconnect", value)} /></div><p>{t("transport.note")}</p></Show>
+          <Show when={current().protocol === "rdp"} fallback={<Show when={current().protocol === "vnc"} fallback={<><div class="port-row"><Port profileId={current().id} label={t("terminal.port")} value={current().sshPort} onChange={(value) => update("sshPort", value)} /><label class="port"><span>{t("ssh.terminal")}</span><select value={current().sshTerminal} onChange={(event) => update("sshTerminal", event.currentTarget.value)}><option value="xterm-256color">{t("ssh.terminal.xterm256")}</option><option value="xterm">{t("ssh.terminal.xterm")}</option><option value="screen-256color">{t("ssh.terminal.screen")}</option><option value="tmux-256color">{t("ssh.terminal.tmux")}</option><option value="vt100">{t("ssh.terminal.vt100")}</option><option value="linux">{t("ssh.terminal.linux")}</option></select></label></div><p>{current().protocol === "sftp" ? t("sftp.note") : current().protocol === "mosh" ? t("mosh.note") : t("ssh.terminalNote")}</p></>}><div class="port-row"><Port profileId={current().id} label="VNC" value={current().vncPort} onChange={(value) => update("vncPort", value)} /></div><p>{t("vnc.note")}</p></Show>}><div class="port-row"><Port profileId={current().id} label="RDP TCP" value={current().rdpTcpPort} onChange={(value) => update("rdpTcpPort", value)} /><Port profileId={current().id} label="RDP UDP" value={current().rdpUdpPort} onChange={(value) => update("rdpUdpPort", value)} /><Toggle label={t("transport.udpPreferred")} checked={current().udpPreferred} onChange={(value) => update("udpPreferred", value)} /><Toggle label={t("transport.autoReconnect")} checked={current().autoReconnect} onChange={(value) => update("autoReconnect", value)} /></div><p>{t("transport.note")}</p></Show>
           <Show when={current().protocol === "ssh"}>
             <div class="x11-settings">
               <Toggle label={t("ssh.x11.enable")} checked={current().x11Forwarding} onChange={(value) => update("x11Forwarding", value)} />
@@ -673,14 +691,14 @@ export function App() {
             </div>
           </Show>
         </section>
-
+        </Show>
         </Show>
         <Show when={current().protocol === "rdp"}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("gateway.eyebrow")}</span><h2>{t("gateway.title")}</h2></div></div>
           <Toggle label={t("gateway.enable")} checked={current().gatewayEnabled} onChange={(value) => update("gatewayEnabled", value)} />
           <Show when={current().gatewayEnabled}>
             <div class="field-grid">
               <label class="wide"><span>{t("gateway.host")}</span><input value={current().gatewayHost} onInput={(event) => update("gatewayHost", event.currentTarget.value)} placeholder="gateway.example.net" /><small>{t("gateway.hostNote")}</small></label>
-              <Port label={t("gateway.port")} value={current().gatewayPort} onChange={(value) => update("gatewayPort", value)} />
+              <Port profileId={current().id} label={t("gateway.port")} value={current().gatewayPort} onChange={(value) => update("gatewayPort", value)} />
               <label><span>{t("gateway.username")}</span><input value={current().gatewayUsername} onInput={(event) => update("gatewayUsername", event.currentTarget.value)} placeholder={t("gateway.sameAsSession")} /></label>
               <label><span>{t("gateway.domain")}</span><input value={current().gatewayDomain} onInput={(event) => update("gatewayDomain", event.currentTarget.value)} placeholder={t("gateway.sameAsSession")} /></label>
               <label class="wide"><span>{t("gateway.password")}</span><div class="password-input"><input type={revealGatewayPassword() ? "text" : "password"} value={gatewayPassword()} onInput={(event) => setGatewayPassword(event.currentTarget.value)} placeholder={t("gateway.sameAsSession")} /><button type="button" onClick={() => setRevealGatewayPassword((value) => !value)}>{revealGatewayPassword() ? t("action.hide") : t("action.reveal")}</button><Show when={gatewayPassword()}><button type="button" onClick={() => void clearGatewayPassword()}>{t("action.remove")}</button></Show></div><small>{t("gateway.passwordNote")}</small></label>
@@ -689,7 +707,7 @@ export function App() {
           </Show>
         </section></Show>
 
-        <Show when={current().protocol === "rdp"}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("display.eyebrow")}</span><h2>{t("display.title")}</h2></div></div>
+        <Show when={graphicalRdp()}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("display.eyebrow")}</span><h2>{t("display.title")}</h2></div></div>
           <div class="toggle-grid"><Toggle label={t("display.multimon")} checked={current().multimon} onChange={(value) => { update("multimon", value); if (!value) update("monitors", ""); }} /></div>
           <Show when={current().multimon}>
             <label><span>{t("display.monitors")}</span><div class="password-input"><input value={current().monitors} onInput={(event) => update("monitors", event.currentTarget.value)} placeholder={t("display.monitorsAll")} /><button type="button" disabled={monitorsLoading()} onClick={() => void detectMonitors()}>{t("display.detectMonitors")}</button></div></label>
@@ -742,7 +760,7 @@ export function App() {
           <p>{t("display.scaleNote")}</p>
         </section></Show>
 
-        <Show when={current().protocol === "rdp"}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("locale.eyebrow")}</span><h2>{t("locale.title")}</h2></div></div>
+        <Show when={graphicalRdp()}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("locale.eyebrow")}</span><h2>{t("locale.title")}</h2></div></div>
           <div class="field-grid">
             <label><span>{t("locale.keyboard")}</span><input list="keyboard-layouts" value={current().keyboardLayout} onInput={(event) => update("keyboardLayout", event.currentTarget.value)} placeholder={t("locale.automatic")} /></label>
             <label><span>{t("locale.timezone")}</span><input list="windows-timezones" value={current().timezone} onInput={(event) => update("timezone", event.currentTarget.value)} placeholder={t("locale.automatic")} /></label>
@@ -752,18 +770,40 @@ export function App() {
           <p>{t("locale.note")}</p>
         </section></Show>
 
-        <Show when={current().protocol === "rdp"}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("session.eyebrow")}</span><h2>{t("session.title")}</h2></div><span class="keychain">{t("session.keychain")}</span></div>
-          <div class="toggle-grid"><Toggle label={t("session.clipboard")} checked={current().clipboard} onChange={(value) => update("clipboard", value)} /><Toggle label={t("session.audio")} checked={current().audio} onChange={(value) => update("audio", value)} /><Toggle label={t("session.printer")} checked={current().printer} onChange={(value) => update("printer", value)} /><Toggle label={t("session.smartcard")} checked={current().smartcard} onChange={(value) => update("smartcard", value)} /><Toggle label={t("session.video")} checked={current().video} onChange={(value) => update("video", value)} /><Toggle label={t("session.microphone")} checked={current().microphone} onChange={(value) => update("microphone", value)} /><Toggle label={t("session.admin")} checked={current().adminSession} onChange={(value) => update("adminSession", value)} /></div>
+        <Show when={graphicalRdp()}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("session.eyebrow")}</span><h2>{t("session.title")}</h2></div><span class="keychain">{t("session.keychain")}</span></div>
+          <div class="toggle-grid"><Toggle label={t("session.clipboard")} checked={current().clipboard} onChange={(value) => update("clipboard", value)} /><Toggle label={t("session.audio")} checked={current().audio} onChange={(value) => update("audio", value)} /><Show when={!vrde()}><Toggle label={t("session.printer")} checked={current().printer} onChange={(value) => update("printer", value)} /><Toggle label={t("session.smartcard")} checked={current().smartcard} onChange={(value) => update("smartcard", value)} /><Toggle label={t("session.video")} checked={current().video} onChange={(value) => update("video", value)} /><Toggle label={t("session.microphone")} checked={current().microphone} onChange={(value) => update("microphone", value)} /><Toggle label={t("session.admin")} checked={current().adminSession} onChange={(value) => update("adminSession", value)} /></Show></div>
           <div class="shares">
+            <Show when={vrde()}>
+            <label class="select-label">{t("shares.transport")}
+              <select value={current().shareGuest} onChange={event => {
+                update("shareGuest",event.currentTarget.value);
+                update("shareWrite",false);
+              }}>
+                <option value="">{t("vm.off")}</option>
+                <For each={profiles().filter(p => p.protocol === "ssh" && p.id !== current().id && p.id !== current().vmSsh)}>{guest =>
+                  <option value={guest.id} selected={guest.id === current().shareGuest}>SSHFS · {guest.name} · {guest.username}@{guest.host}</option>
+                }</For>
+                <Show when={current().shareGuest && !profiles().some(p => p.protocol === "ssh" && p.id === current().shareGuest && p.id !== current().vmSsh)}>
+                  <option selected value={current().shareGuest}>{t("err.shareTarget")}</option>
+                </Show>
+              </select>
+            </label>
+            <Show when={current().shareGuest}>
+              <p>{t("shares.help")}</p>
+              <Toggle label={t("shares.write")} checked={current().shareWrite} onChange={v => update("shareWrite",v)} />
+            </Show>
+            </Show>
+            <Show when={!vrde() || current().shareGuest}>
             <div class="shares-head"><span>{t("session.shares")}</span><button class="secondary small" onClick={addFolder}>{t("session.addFolder")}</button></div>
-            <Show when={current().sharedFolders.length > 0} fallback={<p class="shares-empty">{t("session.noShares")}</p>}>
-              <ul class="share-list"><For each={current().sharedFolders}>{(folder, index) => (
+            <Show when={activeFolders().length > 0} fallback={<p class="shares-empty">{t("session.noShares")}</p>}>
+              <ul class="share-list"><For each={activeFolders()}>{(folder, index) => (
                 <li>
                   <input value={folder.name} onInput={(event) => renameFolder(index(), event.currentTarget.value)} aria-label={t("session.shareName")} />
                   <span title={folder.path}>{folder.path}</span>
                   <button class="danger-quiet" onClick={() => removeFolder(index())} aria-label={t("session.removeShare")}>{t("session.remove")}</button>
                 </li>
               )}</For></ul>
+            </Show>
             </Show>
           </div>
           <label class="select-label"><span>{t("session.certificates")}</span><select value={current().certificateMode} onChange={(event) => update("certificateMode", event.currentTarget.value as RemoteProfile["certificateMode"])}><option value="prompt">{t("session.cert.prompt")}</option><option value="tofu">{t("session.cert.tofu")}</option><option value="ignore">{t("session.cert.ignore")}</option></select></label>
@@ -822,8 +862,21 @@ export function App() {
   </main>;
 }
 
-function Port(props: { label: string; value: number; onChange: (value: number) => void }) {
-  return <label class="port"><span>{props.label}</span><div><input type="number" min="1" max="65535" value={props.value} onChange={(event) => props.onChange(readPort(event.currentTarget.value, props.value))} /><b>{t("unit.port")}</b></div></label>;
+function Port(props: { profileId: string; label: string; value: number; onChange: (value: number) => void }) {
+  return <label class="port"><span>{props.label}</span><div>
+    <Show keyed when={props.profileId}>{(_id) =>
+      <input type="text" inputMode="numeric" data-network-port required pattern="[0-9]{1,5}"
+        value={String(props.value)}
+        onFocus={event => event.currentTarget.select()}
+        onInput={event => {
+          const input = event.currentTarget;
+          const port = Number(input.value);
+          input.setCustomValidity(port >= 1 && port <= 65535 ? "" : t("err.portRange"));
+          if (input.validity.valid) props.onChange(port);
+        }} />
+    }</Show>
+    <b>{t("unit.port")}</b>
+  </div></label>;
 }
 function Pixels(props: { label: string; value: number; onChange: (value: number) => void }) {
   return <label class="port"><span>{props.label}</span><div><input type="number" min="640" max="7680" step="2" value={props.value} onChange={(event) => props.onChange(readPixels(event.currentTarget.value, props.value))} /><b>{t("unit.px")}</b></div></label>;

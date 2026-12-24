@@ -236,6 +236,17 @@ export const en: Record<string, string> = {
   "session.printer": "Share printers",
   "session.smartcard": "Share smart cards",
   "session.video": "Accelerate video playback",
+  "protocol.vrde": "VirtualBox console (VRDE)",
+  "vrde.port": "VRDE TCP port",
+  "vrde.help": "Use the VirtualBox host as the server and the remote display port configured for this VM.",
+  "shares.transport": "SSHFS folder sharing · guest SSH profile",
+  "shares.help": "Install sshfs in the guest and use a trusted SSH host with a key or agent on the Mac. Separate folders appear under ~/RemoteDeskRDP after guest startup. Closing the console ends sharing.",
+  "shares.write": "Allow writing and deleting in all selected Mac folders",
+  "err.shareTarget": "SSHFS: Check the guest SSH profile and connectivity.",
+  "err.shareFolder": "SSHFS: Check folder access and use unique names without slashes.",
+  "err.shareTunnel": "SSHFS: Check SSH keys, host trust and FUSE in the guest.",
+  "err.shareMissing": "Install the sshfs package in the guest.",
+  "err.shareBusy": "SSHFS: Mount directory exists or is unavailable.",
   "session.shares": "Shared folders",
   "session.addFolder": "Add folder",
   "session.pickFolder": "Share a folder with the session",
@@ -329,7 +340,7 @@ export const en: Record<string, string> = {
     "<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>",
 
   "license.rustdesk.h": "RustDesk 1.5.5 – License AGPL-3.0",
-  "license.rustdesk.body": "<p>© RustDesk contributors. Optional, separate, unmodified application. License in Resources/resources/licenses/RustDesk-AGPL.txt inside the app. Source</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.30/rustdesk-1.5.5-source.tar.gz</p>",
+  "license.rustdesk.body": "<p>© RustDesk contributors. Optional, separate, unmodified application. License in Resources/resources/licenses/RustDesk-AGPL.txt inside the app. Source</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.31/rustdesk-1.5.5-source.tar.gz</p>",
   "license.modules.h": "Modules used and their licences",
   "license.modules.body":
     "<p>RemoteDeskRDP ships the following third-party components. The full licence text of each project is authoritative.</p>" +

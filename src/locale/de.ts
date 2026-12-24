@@ -237,6 +237,17 @@ export const de: Record<string, string> = {
   "session.printer": "Drucker freigeben",
   "session.smartcard": "Smartcard freigeben",
   "session.video": "Videowiedergabe beschleunigen",
+  "protocol.vrde": "VirtualBox-Konsole (VRDE)",
+  "vrde.port": "VRDE TCP-Port",
+  "vrde.help": "Als Server den VirtualBox-Host angeben. Der Port muss der Fernsteuerung dieser VM entsprechen.",
+  "shares.transport": "SSHFS-Ordnerfreigabe · SSH-Profil des Gasts",
+  "shares.help": "SSHFS benötigt im Gast sshfs und auf dem Mac einen bekannten SSH-Host mit Schlüssel oder Agent. Die separaten Ordner erscheinen nach dem Gaststart unter ~/RemoteDeskRDP. Beim Schließen der Konsole endet die Freigabe.",
+  "shares.write": "Schreiben und Löschen in allen ausgewählten Mac-Ordnern erlauben",
+  "err.shareTarget": "SSHFS: SSH-Profil des Gasts und Erreichbarkeit prüfen.",
+  "err.shareFolder": "SSHFS: Ordnerzugriff und eindeutige Namen ohne Schrägstrich prüfen.",
+  "err.shareTunnel": "SSHFS: SSH-Schlüssel, Hostschlüssel und FUSE im Gast prüfen.",
+  "err.shareMissing": "SSHFS fehlt im Gast. Installiere dort das Paket sshfs.",
+  "err.shareBusy": "SSHFS: Zielordner bereits vorhanden oder nicht verfügbar.",
   "session.shares": "Freigegebene Ordner",
   "session.addFolder": "Ordner hinzufügen",
   "session.pickFolder": "Ordner für die Sitzung freigeben",
@@ -330,7 +341,7 @@ export const de: Record<string, string> = {
     "<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>",
 
   "license.rustdesk.h": "RustDesk 1.5.5 – Lizenz AGPL-3.0",
-  "license.rustdesk.body": "<p>© RustDesk contributors. Optionale, eigenständige, unveränderte Anwendung. Lizenztext im App-Paket unter Resources/resources/licenses/RustDesk-AGPL.txt. Quellcode</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.30/rustdesk-1.5.5-source.tar.gz</p>",
+  "license.rustdesk.body": "<p>© RustDesk contributors. Optionale, eigenständige, unveränderte Anwendung. Lizenztext im App-Paket unter Resources/resources/licenses/RustDesk-AGPL.txt. Quellcode</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.31/rustdesk-1.5.5-source.tar.gz</p>",
   "license.modules.h": "Verwendete Module und deren Lizenzen",
   "license.modules.body":
     "<p>RemoteDeskRDP liefert die folgenden Fremdkomponenten mit. Maßgeblich ist jeweils der vollständige Lizenztext des Projekts.</p>" +

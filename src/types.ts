@@ -1,7 +1,7 @@
 import { t } from "./i18n";
 export type DisplayMode = "window" | "workarea" | "fullscreen";
 export const rustdeskModes = ["desktop", "files", "terminal", "camera", "tunnel"] as const;
-export type Protocol = "rdp" | "rustdesk" | "vnc" | "ssh" | "sftp" | "mosh";
+export type Protocol = "rdp" | "vrde" | "rustdesk" | "vnc" | "ssh" | "sftp" | "mosh";
 export type ResizeBehavior = "dynamic" | "scale" | "fixed";
 // FreeRDP nimmt nur diese Werte entgegen und bricht sonst mit einem Argumentfehler ab.
 export type ColorDepth = "auto" | "32" | "24" | "16" | "15" | "8";
@@ -44,6 +44,7 @@ export type RemoteProfile = {
   height: number;
   resizeBehavior: ResizeBehavior;
   colorDepth: ColorDepth;
+  shareGuest: string; shareWrite: boolean; sshFolders: SharedFolder[];
   sharedFolders: SharedFolder[];
   printer: boolean;
   smartcard: boolean;
@@ -119,6 +120,7 @@ export const emptyProfile = (): RemoteProfile => ({
   height: 1000,
   resizeBehavior: "dynamic",
   colorDepth: "auto",
+  shareGuest: "", shareWrite: false, sshFolders: [],
   sharedFolders: [],
   printer: false,
   smartcard: false,
