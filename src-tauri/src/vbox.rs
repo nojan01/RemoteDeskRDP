@@ -20,7 +20,7 @@ esac"#,
     )
 }
 
-fn run(ssh: &RemoteProfile, script: &str) -> Result<String, String> {
+pub(super) fn run(ssh: &RemoteProfile, script: &str) -> Result<String, String> {
     let output = transport(ssh, script)
         .stdin(Stdio::null())
         .output()
