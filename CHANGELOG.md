@@ -2,6 +2,11 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.35 – 2026-12-24
+
+- Beim Sprachwechsel aktualisiert sich der vorgegebene Name einer neuen Verbindung in der Überschrift und im Feld für den Anzeigenamen.
+- Selbst vergebene und gespeicherte Profilnamen bleiben unverändert.
+
 ## 0.7.34 – 2026-12-24
 
 - Direkte RDP- und VNC-Profile können den Zielrechner bei Bedarf per Wake-on-LAN wecken. Sobald der konfigurierte TCP-Port erreichbar ist, startet die Verbindung. SSH ist dafür nicht erforderlich.
