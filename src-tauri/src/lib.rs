@@ -17,6 +17,8 @@ mod menubar;
 mod desklet;
 mod vbox;
 mod reverse_share;
+#[cfg(target_os = "macos")]
+mod cosmic_resize;
 mod pc;
 
 // Die App heisst seit der Umbenennung RemoteDeskRDP. Die folgenden drei
@@ -165,6 +167,8 @@ struct RemoteProfile {
     color_depth: ColorDepth,
     #[serde(default)]
     shared_folders: Vec<SharedFolder>,
+    #[serde(default)]
+    resize_guest: String,
     #[serde(default)]
     share_guest: String,
     #[serde(default)]
@@ -1987,6 +1991,8 @@ fn spawn_session(app: &tauri::AppHandle, profile: &RemoteProfile, retry: bool, c
         entra::close_window(app, entra_label.as_deref());
         return result;
     }
+    #[cfg(target_os = "macos")]
+    let resize = cosmic_resize::launch(profile, child.id());
     let shares = reverse_share::launch(app, profile);
     let vm = profile.started.clone();
     let retry_profile = retry.then(|| profile.clone());
@@ -1995,6 +2001,8 @@ fn spawn_session(app: &tauri::AppHandle, profile: &RemoteProfile, retry: bool, c
     let handle = app.clone();
     std::thread::spawn(move || {
         let status = child.wait();
+        #[cfg(target_os = "macos")]
+        drop(resize);
         drop(shares);
         // Warum die Sitzung endete, gehört ans Ende des Protokolls – sonst
         // steht dort nur abgeschnittener Verkehr und niemand weiss, ob
@@ -3665,7 +3673,7 @@ mod tests {
             height: DEFAULT_HEIGHT,
             resize_behavior: ResizeBehavior::Dynamic,
             color_depth: ColorDepth::Auto,
-            shared_folders: Vec::new(), share_guest: String::new(), share_write: false, ssh_folders: Vec::new(),
+            shared_folders: Vec::new(), resize_guest: String::new(), share_guest: String::new(), share_write: false, ssh_folders: Vec::new(),
             printer: false,
             smartcard: false,
             video: false,

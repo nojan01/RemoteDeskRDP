@@ -2,6 +2,12 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.33 – 2026-12-24
+
+- Die VirtualBox-Konsole kann die Auflösung von Pop!_OS mit COSMIC über Gast-SSH an die Fenstergröße anpassen. Beim Vergrößern erhältst du mehr Arbeitsfläche.
+- Wähle unter „Fenster & Auflösung“ die Bildskalierung und anschließend unter „COSMIC-Auflösung anpassen über Gast-SSH“ das SSH-Profil der VM. Die Funktion ist standardmäßig aus.
+- Voraussetzung sind Schlüsselanmeldung, cosmic-randr und ein aktiver virtueller Bildschirm Virtual-1. Die Auflösung wechselt in den vom Gast unterstützten Stufen.
+
 ## 0.7.32 – 2026-12-24
 
 - RustDesk kann einen PC per Wake-on-LAN wecken und vor dem Verbindungsaufbau eine verschlüsselte Linux-Systempartition per SSH entsperren.
