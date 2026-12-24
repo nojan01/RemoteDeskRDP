@@ -6,7 +6,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::thread;
 
 pub(super) fn validate(p: &RemoteProfile) -> Result<(), String> {
-    if p.protocol != Protocol::Vrde || p.share_guest.is_empty() {
+    if !matches!(p.protocol, Protocol::Vrde | Protocol::Rustdesk) || p.share_guest.is_empty() {
         return Ok(());
     }
     let mut names = std::collections::HashSet::new();
@@ -82,12 +82,20 @@ base="$HOME/RemoteDeskRDP"
 mkdir -p "$base"
 test ! -L "$base"
 dir="$base"/{}
-mkdir "$dir" || exit 43
+if ! mkdir "$dir" 2>/dev/null; then
+  test ! -L "$dir" && test -d "$dir" && test "$(stat -c %u "$dir")" = "$(id -u)" || exit 43
+  mountpoint -q "$dir" && exit 43
+  entries=$(find "$dir" -mindepth 1 -maxdepth 1 -print -quit) || exit 43
+  test -z "$entries" || exit 43
+fi
+exec 9< "$dir"
+flock -n 9 || exit 43
+mountpoint -q "$dir" && exit 43
 cleanup() {{
-  if mountpoint -q "$dir"; then fusermount3 -uz "$dir" || :; fi
   rmdir "$dir" 2>/dev/null || :
 }}
 trap cleanup EXIT
+trap 'exit 1' HUP TERM INT
 sshfs :./ "$dir" -f -o passive,auto_unmount,nodev,nosuid,noexec,{}"#,
         quote_posix_shell(name.trim()),
         if write { "rw" } else { "ro" }
@@ -182,6 +190,25 @@ pub(super) fn shutdown() {
         let _ = task.join();
     }
 }
+#[tauri::command]
+pub(super) fn stop_rustdesk_shares(
+    window: tauri::WebviewWindow,
+    profile_id: String,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("err.shareTarget".into());
+    }
+    let mut list = WORKERS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(idx) = list
+        .iter()
+        .position(|(id, _)| id.starts_with(&format!("rustdesk:{profile_id}:")))
+    {
+        let (_, (tx, task)) = list.swap_remove(idx);
+        let _ = tx.send(());
+        let _ = task.join();
+    }
+    Ok(())
+}
 pub(super) struct Guard(String);
 impl Drop for Guard {
     fn drop(&mut self) {
@@ -195,7 +222,10 @@ impl Drop for Guard {
 }
 
 pub(super) fn launch(app: &tauri::AppHandle, p: &RemoteProfile) -> Option<Guard> {
-    if p.protocol != Protocol::Vrde || p.share_guest.is_empty() || p.ssh_folders.is_empty() {
+    if !matches!(p.protocol, Protocol::Vrde | Protocol::Rustdesk)
+        || p.share_guest.is_empty()
+        || p.ssh_folders.is_empty()
+    {
         return None;
     }
     let p = p.clone();
@@ -205,7 +235,16 @@ pub(super) fn launch(app: &tauri::AppHandle, p: &RemoteProfile) -> Option<Guard>
     if EXITING.load(Ordering::SeqCst) {
         return None;
     }
-    let id = p.id.clone();
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let id = if p.protocol == Protocol::Rustdesk {
+        let prefix = format!("rustdesk:{}:", p.id);
+        if workers.iter().any(|(k, _)| k.starts_with(&prefix)) {
+            return None;
+        }
+        format!("{prefix}{}", SEQ.fetch_add(1, Ordering::Relaxed))
+    } else {
+        p.id.clone()
+    };
     let task = thread::spawn(move || {
         #[cfg(unix)]
         if let Err(message) = serve(&p, &rx) {
@@ -276,6 +315,33 @@ mod tests {
     }
 }
 
+#[test]
+fn mount_refuses_files_and_links() {
+    let tmp = tempfile::tempdir().unwrap();
+    let base = tmp.path().join("RemoteDeskRDP");
+    fs::create_dir(&base).unwrap();
+    let dir = base.join("Downloads");
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join(".hidden"), "keep").unwrap();
+    let script = mount("Downloads", true)
+        .replace("stat -c %u", "stat -f %u")
+        .replace("command -v sshfs", "true")
+        .replace("sshfs :./", "exit 77 #");
+    let run = || {
+        Command::new("sh")
+            .env("HOME", tmp.path())
+            .args(["-c", &script])
+            .status()
+            .unwrap()
+            .code()
+    };
+    assert_eq!(run(), Some(43));
+    assert_eq!(fs::read(dir.join(".hidden")).unwrap(), b"keep");
+    fs::rename(&dir, base.join("existing")).unwrap();
+    std::os::unix::fs::symlink(base.join("existing"), &dir).unwrap();
+    assert_eq!(run(), Some(43));
+}
+
 #[cfg(all(test, target_os = "macos"))]
 #[test]
 #[ignore = "Requires an explicitly configured Linux test guest"]
@@ -300,6 +366,12 @@ fn live_reverse_mount() {
         name: name.clone(),
         path: root.to_str().unwrap().into(),
     };
+    // Simulate the empty mount point left by an interrupted SSH connection.
+    let setup = format!(
+        "mkdir -p \"$HOME/RemoteDeskRDP\"/{}",
+        quote_posix_shell(&name)
+    );
+    assert!(vbox::transport(&g, &setup).status().unwrap().success());
     for write in [false, true] {
         let mut tunnel = pair(&g, &f, write).unwrap();
         let script = format!(

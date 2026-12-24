@@ -16,6 +16,7 @@ export type RemoteProfile = {
   id: string;
   name: string;
   protocol: Protocol;
+  pc: {system:string; unlock:string; mac:string; broadcast:string; delay:number};
   vmConsole: string; vmGuest: string; vmSsh: string; vmName: string; vmWait: number; vmStop: boolean;
   rustdeskMode: typeof rustdeskModes[number];
   rustdeskRelay: boolean;
@@ -92,6 +93,7 @@ export const emptyProfile = (): RemoteProfile => ({
   // Vorbelegung folgt der Oberflaechensprache; ab dem Speichern ist es ein Datenwert.
   name: t("top.untitled"),
   protocol: "rdp",
+  pc: {system:"", unlock:"", mac:"", broadcast:"", delay:0},
   vmConsole: "", vmGuest: "", vmSsh: "", vmName: "", vmWait: 30, vmStop: false,
   rustdeskMode: "desktop",
   rustdeskRelay: false,

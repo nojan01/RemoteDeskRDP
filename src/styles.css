@@ -223,3 +223,8 @@ button { border: 0; cursor: pointer; }
 .rustdesk-options p:last-child { margin: 18px 0 0; }
 
 .port input[data-network-port]:invalid { border-color: #df4857; }
+.boot-screen { position:fixed; inset:0; z-index:999; display:grid; place-items:center; background:#0009; }
+.boot-screen .section-card { width:min(440px,90vw); background:var(--surface-input); padding:24px; }
+.boot-screen button, .boot-screen input { padding:9px 14px; margin:12px 8px 0 0; border-radius:8px; }
+.boot-screen input { width:100%; }
+.pc-options .field-grid input { min-width:0; }

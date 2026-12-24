@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { For, Show, createEffect, createSignal, onCleanup, onMount, untrack } from "solid-js";
 import RFB from "@novnc/novnc";
 import { openVmDesklet, checkLocalNetwork, closeTerminalSession, connectProfile, createDesktopShortcut, deleteProfile, forgetGatewayPassword, forgetPassword, listMonitors, listProfiles, loadGatewayPassword, loadPassword, minimizeWindow, openLocalNetworkSettings, revealMainWindow, saveGatewayPassword, savePassword, saveProfile, setTrayLabels, setUpdateMenuLabel, startVncSession, takePendingLink, getAppSettings, setAppSettings, type AppSettings } from "./api";
@@ -72,8 +73,10 @@ function linkFingerprint(profile: RemoteProfile, ssh?: RemoteProfile, targets?: 
     ...(profile.protocol === "rustdesk" ? [profile.rustdeskMode, profile.rustdeskRelay,
       profile.rustdeskApproval, profile.rustdeskConfirm] : []),
     ...(profile.vmConsole ? [profile.vmConsole, profile.vmGuest, targets?.filter(p => p.id === profile.vmConsole || p.id === profile.vmGuest).map(p => [p.id, p.protocol, p.host, p.username, p.rdpTcpPort, p.sshPort, p.gatewayEnabled, p.gatewayHost, p.gatewayPort])] : []),
-    ...(profile.protocol === "vrde" && profile.shareGuest ? [profile.shareGuest, profile.shareWrite, profile.sshFolders,
+    ...(["vrde","rustdesk"].includes(profile.protocol) && profile.shareGuest ? [profile.shareGuest, profile.shareWrite, profile.sshFolders,
       targets?.filter(p => p.id === profile.shareGuest).map(p => [p.host,p.username,p.sshPort])] : []),
+    ...(profile.protocol === "rustdesk" && profile.pc?.system ? [profile.pc,
+      targets?.filter(p => p.id === profile.pc.system || p.id === profile.pc.unlock).map(p => [p.id,p.host,p.username,p.sshPort])] : []),
     profile.rdpTcpPort, profile.vncPort, profile.sshPort,
     profile.gatewayEnabled, profile.gatewayHost, profile.gatewayPort,
     // Ein Link darf nicht unbemerkt die Administratorsitzung, eine andere
@@ -272,6 +275,57 @@ export function App() {
     await child.once("tauri://error", (event) => setStatus({ key: "state.connectFailed", error: String(event.payload) }));
   };
 
+  const [bootState, setBootState] = createSignal("");
+  const [bootTarget, setBootTarget] = createSignal("");
+  let answer: ((value: string | null) => void) | undefined;
+  let cancelled = false;
+  const startPc = async (profile: RemoteProfile) => {
+    if (bootState()) return false;
+    cancelled = false;
+    const cfg = profile.pc;
+    const boot = profiles().find(p => p.id === cfg.unlock);
+    setBootTarget(boot ? `${boot.username.trim()}@${boot.host.trim()}:${boot.sshPort}` : profile.name);
+    const step = (action: string, passphrase?: string) =>
+      invoke<string>("pc_step", {profileId:profile.id, action, endpoint:bootTarget(), passphrase});
+    setBootState("pc.wait");
+    try {
+      await revealMainWindow().catch(() => {});
+      const deadline = Date.now() + 600000;
+      let sent = false;
+      let woke = false;
+      let waited = false;
+      while (!cancelled && Date.now() < deadline) {
+        const state = await step("probe");
+        if (cancelled) return false;
+        if (state === "ready") {
+          if (waited && cfg.delay) {
+            setBootState("pc.delayWait");
+            for (let i=0; i<cfg.delay && !cancelled; i++) await new Promise(r=>setTimeout(r,1000));
+          }
+          return !cancelled;
+        }
+        waited = true;
+        if (state === "locked" && !sent) {
+          setBootState("pc.prompt");
+          let secret = await new Promise<string | null>(resolve => { answer = resolve; });
+          answer = undefined;
+          if (!secret || cancelled) return false;
+          setBootState("pc.wait");
+          const pending = step("unlock", secret);
+          secret = null;
+          await pending;
+          sent = true;
+        } else if (state === "waiting" && !sent && !woke && cfg.mac) {
+          await step("wake");
+          woke = true;
+        }
+        if (!cancelled) await new Promise(r=>setTimeout(r,1500));
+      }
+      if (!cancelled) throw new Error("err.pcTimeout");
+      return false;
+    } finally { setBootState(""); answer = undefined; }
+  };
+
   const launchExternal = async (profile: RemoteProfile) => {
     const rustdesk = profile.protocol === "rustdesk";
     if (rustdesk && profile.rustdeskConfirm) {
@@ -282,6 +336,9 @@ export function App() {
         setStatus({ key: "state.linkDeclined" });
         return false;
       }
+    }
+    if (rustdesk && profile.pc?.system && !await startPc(profile)) {
+      setStatus({key:"state.linkDeclined"}); return false;
     }
     if (rustdesk && profile.vmSsh && profile.vmConsole) setStatus({ key: "vm.unlock" });
     await connectProfile(profile);
@@ -436,8 +493,11 @@ export function App() {
   };
   const vrde = () => current().protocol === "vrde";
   const graphicalRdp = () => vrde() || current().protocol === "rdp";
-  const activeFolders = () => vrde() ? current().sshFolders : current().sharedFolders;
-  const setFolders = (folders: SharedFolder[]) => update(vrde() ? "sshFolders" : "sharedFolders", folders);
+  const sshShares = () => vrde() || current().protocol === "rustdesk";
+  const config = () => current().pc ?? {system:"",unlock:"",mac:"",broadcast:"",delay:0};
+  const changePc = (patch: Partial<RemoteProfile["pc"]>) => update("pc",{...config(),...patch});
+  const activeFolders = () => sshShares() ? current().sshFolders : current().sharedFolders;
+  const setFolders = (folders: SharedFolder[]) => update(sshShares() ? "sshFolders" : "sharedFolders", folders);
   /** FreeRDP trennt Name und Pfad am Komma, deshalb darf keines im Namen landen. */
   const addFolder = async () => {
     const chosen = await open({ directory: true, multiple: false, title: t("session.pickFolder") });
@@ -537,6 +597,21 @@ export function App() {
   const langTitle = () => t("side.langTitle", { label: t(`lang.${getLangMode()}`) });
 
   return <main class="app-shell" classList={{ "vnc-window": isVncWindow, "ssh-window": isTerminalWindow }}>
+    <Show when={bootState()}>
+      <div class="boot-screen" role="dialog" aria-modal="true">
+        <section class="section-card">
+          <h2>{t(bootState())}</h2>
+          <Show when={bootState()==="pc.prompt"}>
+            <p>{bootTarget()}</p>
+            <form onSubmit={e=>{ e.preventDefault(); const el=e.currentTarget.querySelector("input")!; answer?.(el.value); el.value=""; }}>
+              <input ref={el=>queueMicrotask(()=>el.focus())} type="password" required autocomplete="off" aria-label="LUKS"/>
+              <button type="submit" class="connect">{t("pc.unlock")}</button>
+            </form>
+          </Show>
+          <button class="secondary" onClick={()=>{cancelled=true;answer?.(null);}}>{t("vnc.cancel")}</button>
+        </section>
+      </div>
+    </Show>
     <aside class="sidebar">
       <div class="brand"><div class="brand-mark">◫</div><div><strong>RemoteDeskRDP</strong><span>{t("brand.subtitle")}</span></div></div>
       <div class="side-label">{t("side.connections")}</div>
@@ -583,6 +658,10 @@ export function App() {
                 update("host", "");
                 setGatewayPassword("");
               }
+              if (next !== current().protocol && (next === "rustdesk" || next === "vrde")) {
+                update("shareGuest","");
+                update("shareWrite",false);
+              }
               if (next === "vrde") {
                 update("entraId", false);
                 update("gatewayEnabled", false);
@@ -601,7 +680,32 @@ export function App() {
           <Show when={current().protocol === "rdp"}><div class="identity-toggle"><Toggle label={t("session.entraId")} checked={current().entraId} onChange={(value) => update("entraId", value)} /><Show when={current().entraId}><small>{t("session.entraIdNote")}</small></Show></div></Show>
         </section>
 
-        <Show when={["rustdesk", "rdp", "vrde", "vnc"].includes(current().protocol)}>
+        <Show when={current().protocol==="rustdesk" && !current().vmSsh}>
+          <section class="section-card pc-options">
+            <div class="section-head"><h2>{t("pc.title")}</h2></div>
+            <label class="select-label">{t("pc.system")}
+              <select value={config().system} onChange={e=>changePc(e.currentTarget.value ? {system:e.currentTarget.value,delay:15} : {system:"",mac:"",broadcast:"",unlock:"",delay:0})}>
+                <option value="">{t("vm.off")}</option>
+                <For each={profiles().filter(p=>p.protocol==="ssh" && p.id!==current().id)}>{p=>
+                  <option value={p.id} selected={config().system===p.id}>{p.name} · {p.host}:{p.sshPort}</option>}</For>
+              </select>
+            </label>
+            <Show when={config().system}>
+              <div class="field-grid">
+                <label><span>{t("pc.mac")}</span><input placeholder="00:11:22:33:44:55" value={config().mac} onInput={e=>changePc({mac:e.currentTarget.value.trim()})}/></label>
+                <label><span>{t("pc.broadcast")}</span><input placeholder="192.168.8.255" value={config().broadcast} onInput={e=>changePc({broadcast:e.currentTarget.value.trim()})}/></label>
+                <label><span>{t("pc.early")}</span><select value={config().unlock} onChange={e=>changePc({unlock:e.currentTarget.value})}>
+                  <option value="">{t("vm.off")}</option>
+                  <For each={profiles().filter(p=>p.protocol==="ssh" && p.id!==config().system && p.id!==current().id)}>{p=>
+                    <option value={p.id} selected={config().unlock===p.id}>{p.name} · {p.host}:{p.sshPort}</option>}</For>
+                </select></label>
+                <label><span>{t("pc.delay")}</span><input type="number" min="0" max="600" value={config().delay} onInput={e=>changePc({delay:Number(e.currentTarget.value)})}/></label>
+              </div>
+              <p>{t("pc.note")}</p>
+            </Show>
+          </section>
+        </Show>
+        <Show when={["rustdesk", "rdp", "vrde", "vnc"].includes(current().protocol) && !(current().protocol==="rustdesk" && config().system)}>
           <section class="section-card vm-options">
             <div class="section-head"><div><span class="eyebrow">VirtualBox</span><h2>{t("vm.title")}</h2></div></div>
             <label class="select-label">{t("vm.host")}
@@ -770,10 +874,11 @@ export function App() {
           <p>{t("locale.note")}</p>
         </section></Show>
 
-        <Show when={graphicalRdp()}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("session.eyebrow")}</span><h2>{t("session.title")}</h2></div><span class="keychain">{t("session.keychain")}</span></div>
-          <div class="toggle-grid"><Toggle label={t("session.clipboard")} checked={current().clipboard} onChange={(value) => update("clipboard", value)} /><Toggle label={t("session.audio")} checked={current().audio} onChange={(value) => update("audio", value)} /><Show when={!vrde()}><Toggle label={t("session.printer")} checked={current().printer} onChange={(value) => update("printer", value)} /><Toggle label={t("session.smartcard")} checked={current().smartcard} onChange={(value) => update("smartcard", value)} /><Toggle label={t("session.video")} checked={current().video} onChange={(value) => update("video", value)} /><Toggle label={t("session.microphone")} checked={current().microphone} onChange={(value) => update("microphone", value)} /><Toggle label={t("session.admin")} checked={current().adminSession} onChange={(value) => update("adminSession", value)} /></Show></div>
+        <Show when={graphicalRdp() || current().protocol==="rustdesk"}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("session.eyebrow")}</span><h2>{t("session.title")}</h2></div><span class="keychain">{t("session.keychain")}</span></div>
+          <Show when={graphicalRdp()}><div class="toggle-grid"><Toggle label={t("session.clipboard")} checked={current().clipboard} onChange={(value) => update("clipboard", value)} /><Toggle label={t("session.audio")} checked={current().audio} onChange={(value) => update("audio", value)} /><Show when={!vrde()}><Toggle label={t("session.printer")} checked={current().printer} onChange={(value) => update("printer", value)} /><Toggle label={t("session.smartcard")} checked={current().smartcard} onChange={(value) => update("smartcard", value)} /><Toggle label={t("session.video")} checked={current().video} onChange={(value) => update("video", value)} /><Toggle label={t("session.microphone")} checked={current().microphone} onChange={(value) => update("microphone", value)} /><Toggle label={t("session.admin")} checked={current().adminSession} onChange={(value) => update("adminSession", value)} /></Show></div>
+          </Show>
           <div class="shares">
-            <Show when={vrde()}>
+            <Show when={sshShares()}>
             <label class="select-label">{t("shares.transport")}
               <select value={current().shareGuest} onChange={event => {
                 update("shareGuest",event.currentTarget.value);
@@ -789,11 +894,12 @@ export function App() {
               </select>
             </label>
             <Show when={current().shareGuest}>
-              <p>{t("shares.help")}</p>
+              <p>{t(vrde() ? "shares.help" : "pc.shareHelp")}</p>
+              <Show when={!vrde()}><button class="secondary small" onClick={async()=>{try{await invoke("stop_rustdesk_shares",{profileId:current().id});setStatus({key:"pc.stopped"});}catch(error){setStatus({key:"state.connectFailed",error});}}}>{t("pc.stop")}</button></Show>
               <Toggle label={t("shares.write")} checked={current().shareWrite} onChange={v => update("shareWrite",v)} />
             </Show>
             </Show>
-            <Show when={!vrde() || current().shareGuest}>
+            <Show when={!sshShares() || current().shareGuest}>
             <div class="shares-head"><span>{t("session.shares")}</span><button class="secondary small" onClick={addFolder}>{t("session.addFolder")}</button></div>
             <Show when={activeFolders().length > 0} fallback={<p class="shares-empty">{t("session.noShares")}</p>}>
               <ul class="share-list"><For each={activeFolders()}>{(folder, index) => (
@@ -806,7 +912,7 @@ export function App() {
             </Show>
             </Show>
           </div>
-          <label class="select-label"><span>{t("session.certificates")}</span><select value={current().certificateMode} onChange={(event) => update("certificateMode", event.currentTarget.value as RemoteProfile["certificateMode"])}><option value="prompt">{t("session.cert.prompt")}</option><option value="tofu">{t("session.cert.tofu")}</option><option value="ignore">{t("session.cert.ignore")}</option></select></label>
+          <Show when={graphicalRdp()}>          <label class="select-label"><span>{t("session.certificates")}</span><select value={current().certificateMode} onChange={(event) => update("certificateMode", event.currentTarget.value as RemoteProfile["certificateMode"])}><option value="prompt">{t("session.cert.prompt")}</option><option value="tofu">{t("session.cert.tofu")}</option><option value="ignore">{t("session.cert.ignore")}</option></select></label></Show>
         </section></Show>
       </div>
       <Show when={!vncSession() && !isVncWindow && !isTerminalWindow}><footer class="actionbar"><button type="button" class="danger-quiet" disabled={!selectedId()} onClick={remove}>{t("action.deleteProfile")}</button><div class="actions"><button type="button" class="secondary" disabled={!selectedId()} onClick={addShortcut}>{t("action.desktopShortcut")}</button><button type="button" class="secondary" onClick={save}>{t("action.saveProfile")}</button><button type="button" class="connect" onClick={connect}>{t("action.connect")} <span>→</span></button></div></footer></Show>
