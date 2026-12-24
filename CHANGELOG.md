@@ -2,6 +2,12 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.31 – 2026-12-24
+
+- Eigener Verbindungstyp VirtualBox-Konsole (VRDE) mit optionalem VM-Start und SSHFS-Ordnerfreigabe über das Gastprofil.
+- Freigaben starten schreibgeschützt und werden beim Schließen der Konsole getrennt.
+- Geänderte Ports werden auch ohne Fokuswechsel gespeichert.
+
 ## 0.7.30 – 2026-12-23
 
 - RustDesk-Profile können die VirtualBox-Konsole zum Entsperren öffnen und nach Erreichbarkeit des Gastports oder Schließen der Konsole zu RustDesk wechseln.

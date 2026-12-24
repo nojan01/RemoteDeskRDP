@@ -488,3 +488,18 @@ RustDesk, RDP and VNC can now start a VirtualBox VM over SSH before connecting. 
 2. Im RustDesk-Profil SSH-Host, VM und dieses RDP-Profil unter VirtualBox auswählen. Die Konsole verwendet den mitgelieferten RDP-Client ohne Zwischenablage und Ordnerfreigaben. Die Festplattenpassphrase direkt im Gast eingeben.
 3. Für automatischen Wechsel ein separates SSH-Profil des Gasts auswählen. Dessen TCP-Port muss vom Mac erreichbar sein und erst nach Entsperrung öffnen. RemoteDeskRDP prüft nur die Erreichbarkeit, ohne Anmeldung. Ein offener Port ist kein Nachweis, dass RustDesk schon bereit ist. Die Wartezeit nach Konsolenende entsprechend einstellen.
 4. Bei bereits offenem Gastport startet RustDesk direkt. Vorzeitiges Schließen im Automatikmodus bricht ab. Ohne Gastprofil startet RustDesk nach regulärem Schließen der Konsole und der Wartezeit. Nach 15 Minuten endet der Konsolenversuch. Die VM läuft bei Abbruch weiter.
+
+### VirtualBox-Konsole (VRDE)
+
+Bei einem vorhandenen RDP-Konsolenprofil den Verbindungstyp auf „VirtualBox-Konsole (VRDE)“ ändern und speichern. Die Profilkennung und damit der Bezug zum Schlüsselbund bleiben erhalten. Server und Port bezeichnen die VRDE-Schnittstelle des Hosts. 5001 ist ein editierbarer Vorschlag. Für den optionalen Start ein gespeichertes SSH-Profil des Hosts, die VM-UUID und die Wartezeit auswählen. Die Konsole bleibt während der Entschlüsselung, Anmeldung und Desktoparbeit geöffnet.
+
+#### Mac-Ordner in der VRDE-Konsole
+
+Im Linux-Gast werden OpenSSH und SSHFS mit der Option `passive` benötigt. Unter Pop!_OS kann SSHFS mit `sudo apt install sshfs` installiert werden. Prüfe den SSH-Hostschlüssel über die Konsole und richte eine Schlüsselanmeldung für das Gastkonto ein. Teste auf dem Mac mit `ssh -o BatchMode=yes benutzer@gast 'sshfs --version'`.
+
+1. Im Profil „VirtualBox-Konsole (VRDE)“ unter „SSHFS-Ordnerfreigabe · SSH-Profil des Gasts“ das SSH-Profil **des Gasts** wählen. Das SSH-Profil für den VM-Start verweist weiterhin auf den VirtualBox-Host.
+2. Mac-Ordner hinzufügen, eindeutige Namen vergeben und speichern. Die SSHFS-Liste ist getrennt von den RDP-Laufwerken. Standard ist Lesezugriff. Schreibzugriff erlaubt auch das Löschen von Originaldateien.
+3. Die Konsole direkt starten. Nach dem Entsperren wartet die App bis zu 15 Minuten auf den SSH-Port. Unter `~/RemoteDeskRDP/<Freigabename>` erscheinen die Freigaben. Der Zielordner darf vorher nicht existieren. Nur vertrauenswürdige Gäste verwenden.
+4. Vor dem Schließen Dateien speichern und Kopiervorgänge abschließen. Beim Sitzungsende werden die SSH-Kanäle beendet. FUSE nutzt `auto_unmount`. Bei einem Abbruch ggf. mit `findmnt` prüfen, ob eine alte Einbindung zurückblieb.
+
+Pro Ordner verbindet ein ausgehender SSH-Kanal den passiven SSHFS-Client im Gast mit einem separat eingeschränkten macOS-SFTP-Prozess. Es gibt keinen lauschenden Port auf dem Mac. Die Funktion benötigt die macOS-Werkzeuge sandbox-exec und sftp-server. Es gibt keinen unbeschränkten Ersatz bei Fehlern. Die temporäre Entsperrkonsole vor RustDesk startet keine Freigaben.

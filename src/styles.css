@@ -221,3 +221,5 @@ button { border: 0; cursor: pointer; }
 
 .vm-options p, .rustdesk-options p { color: var(--text-quiet); font-size: 13px; line-height: 1.5; margin: 10px 0 18px; }
 .rustdesk-options p:last-child { margin: 18px 0 0; }
+
+.port input[data-network-port]:invalid { border-color: #df4857; }

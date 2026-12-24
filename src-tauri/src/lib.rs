@@ -16,6 +16,7 @@ mod rustdesk_update;
 mod menubar;
 mod desklet;
 mod vbox;
+mod reverse_share;
 
 // Die App heisst seit der Umbenennung RemoteDeskRDP. Die folgenden drei
 // Bezeichner behalten trotzdem den alten Namen: An ihnen haengen der
@@ -161,6 +162,12 @@ struct RemoteProfile {
     color_depth: ColorDepth,
     #[serde(default)]
     shared_folders: Vec<SharedFolder>,
+    #[serde(default)]
+    share_guest: String,
+    #[serde(default)]
+    share_write: bool,
+    #[serde(default)]
+    ssh_folders: Vec<SharedFolder>,
     // Ältere Profile kennen die Druckerfreigabe noch nicht.
     #[serde(default)]
     printer: bool,
@@ -237,6 +244,7 @@ struct RemoteProfile {
 enum Protocol {
     #[default]
     Rdp,
+    Vrde,
     Rustdesk,
     Vnc,
     Ssh,
@@ -439,6 +447,7 @@ fn validate_shared_folder(folder: &SharedFolder) -> Result<(), String> {
 
 fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
     vbox::validate(profile)?;
+    reverse_share::validate(profile)?;
     if profile.id.trim().is_empty() || profile.name.trim().is_empty() {
         return Err("err.profileNeedsIdAndName".into());
     }
@@ -459,7 +468,7 @@ fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
     }
     // `host:port` sähe für FreeRDP wie ein Ziel mit Port aus und würde das
     // Portfeld überstimmen; IPv6-Adressen haben mindestens zwei Doppelpunkte.
-    if profile.protocol == Protocol::Rdp && profile.host.matches(':').count() == 1 {
+    if matches!(profile.protocol, Protocol::Rdp | Protocol::Vrde) && profile.host.matches(':').count() == 1 {
         return Err("err.hostColon".into());
     }
     ensure_single_line(&profile.username)?;
@@ -468,7 +477,7 @@ fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
         validate_shared_folder(folder)?;
     }
     // u16 stellt sicher, dass ein gesetzter Port im zulässigen Bereich liegt.
-    if profile.protocol == Protocol::Rdp && (profile.rdp_tcp_port == 0 || profile.rdp_udp_port == 0) {
+    if matches!(profile.protocol, Protocol::Rdp | Protocol::Vrde) && (profile.rdp_tcp_port == 0 || profile.rdp_udp_port == 0) {
         return Err("err.portRange".into());
     }
     if profile.protocol == Protocol::Vnc && profile.vnc_port == 0 {
@@ -493,7 +502,7 @@ fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
     }
     // Bei mehreren Monitoren bestimmt die Bildschirmanordnung die Größe; die
     // Felder des Fenstermodus werden dann nicht gelesen.
-    if profile.protocol == Protocol::Rdp && profile.display_mode == DisplayMode::Window && !profile.multimon {
+    if matches!(profile.protocol, Protocol::Rdp | Protocol::Vrde) && profile.display_mode == DisplayMode::Window && !profile.multimon {
         // FreeRDP verlangt Vielfache von 2 und lehnt Winzformate ab.
         if profile.width < 640 || profile.height < 480 {
             return Err("err.windowTooSmall".into());
@@ -502,7 +511,7 @@ fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
             return Err("err.oddDimensions".into());
         }
     }
-    if profile.protocol == Protocol::Rdp && profile.gateway_enabled {
+    if matches!(profile.protocol, Protocol::Rdp | Protocol::Vrde) && profile.gateway_enabled {
         let host = profile.gateway_host.trim();
         if host.is_empty() || host.chars().any(char::is_whitespace) {
             return Err("err.gatewayHostRequired".into());
@@ -519,7 +528,7 @@ fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
         ensure_single_line(&profile.gateway_username)?;
         ensure_single_line(&profile.gateway_domain)?;
     }
-    if profile.protocol == Protocol::Rdp {
+    if matches!(profile.protocol, Protocol::Rdp | Protocol::Vrde) {
         validate_rdp_extras(profile)?;
     }
     Ok(())
@@ -1192,7 +1201,7 @@ fn window_title(profile: &RemoteProfile) -> String {
 
 fn rdp_arguments(profile: &RemoteProfile, backend: Backend) -> Result<Vec<String>, String> {
     validate_profile(profile)?;
-    if profile.protocol != Protocol::Rdp {
+    if !matches!(profile.protocol, Protocol::Rdp | Protocol::Vrde) {
         return Err("err.rdpProfileRequired".into());
     }
     // Der Cocoa-Client kennt weder eine Entra-Anmeldung (kein
@@ -1281,7 +1290,7 @@ fn rdp_arguments(profile: &RemoteProfile, backend: Backend) -> Result<Vec<String
     if profile.video {
         arguments.push("/video".into());
     }
-    arguments.extend(drive_arguments(profile)?);
+    if profile.protocol == Protocol::Rdp { arguments.extend(drive_arguments(profile)?); }
     arguments.extend(gateway_arguments(profile)?);
     // Ohne diesen Schalter gibt FreeRDP bei einem kurzen Aussetzer sofort auf.
     // Wirksam wird er nur, wenn der Server beim Anmelden ein
@@ -1974,6 +1983,7 @@ fn spawn_session(app: &tauri::AppHandle, profile: &RemoteProfile, retry: bool, c
         entra::close_window(app, entra_label.as_deref());
         return result;
     }
+    let shares = reverse_share::launch(app, profile);
     let vm = profile.started.clone();
     let retry_profile = retry.then(|| profile.clone());
     // Verhindert einen Zombie-Prozess, sobald die Sitzung beendet wird, und
@@ -1981,6 +1991,7 @@ fn spawn_session(app: &tauri::AppHandle, profile: &RemoteProfile, retry: bool, c
     let handle = app.clone();
     std::thread::spawn(move || {
         let status = child.wait();
+        drop(shares);
         // Warum die Sitzung endete, gehört ans Ende des Protokolls – sonst
         // steht dort nur abgeschnittener Verkehr und niemand weiss, ob
         // FreeRDP abstürzte, sich beendete oder getrennt wurde.
@@ -2311,6 +2322,18 @@ fn rustdesk_id(input: &str) -> Result<String, String> {
 fn connect_profile_blocking(app: &tauri::AppHandle, profile: RemoteProfile) -> Result<(), String> {
     validate_profile(&profile)?;
     match profile.protocol {
+        Protocol::Vrde => {
+            let mut profile = profile;
+            profile.udp_preferred = false;
+            profile.entra_id = false;
+            profile.gateway_enabled = false;
+            profile.admin_session = false;
+            profile.smartcard = false;
+            profile.printer = false;
+            profile.microphone = false;
+            profile.video = false;
+            connect_rdp(app, &vbox::prepare(profile)?)
+        }
         Protocol::Rdp => connect_rdp(app, &vbox::prepare(profile)?),
         Protocol::Rustdesk => {
             let profile = vbox::unlock(app, profile)?;
@@ -2933,6 +2956,7 @@ fn active_session_count(app: tauri::AppHandle) -> usize {
 /// Beendet alle Sitzungen: SSH-Terminals im Prozess und FreeRDP-Kinder.
 /// FreeRDP läuft als eigener Prozess und überlebte sonst das Ende der App.
 fn terminate_sessions(app: &tauri::AppHandle) {
+    reverse_share::shutdown();
     use tauri::Manager;
     let ssh: Vec<SshSession> = app
         .state::<SshSessions>()
@@ -3633,7 +3657,7 @@ mod tests {
             height: DEFAULT_HEIGHT,
             resize_behavior: ResizeBehavior::Dynamic,
             color_depth: ColorDepth::Auto,
-            shared_folders: Vec::new(),
+            shared_folders: Vec::new(), share_guest: String::new(), share_write: false, ssh_folders: Vec::new(),
             printer: false,
             smartcard: false,
             video: false,
@@ -3778,6 +3802,35 @@ mod tests {
         assert_eq!(validate_profile(&profile).unwrap_err(), "err.hostColon");
         profile.host = "2001:db8::1".into();
         assert!(validate_profile(&profile).is_ok());
+    }
+
+    #[test]
+    fn sshfs_uses_separate_folders_and_validates_mount_names() {
+        let mut p = profile();
+        p.shared_folders.push(SharedFolder {name:"RDP".into(),path:"/tmp".into()});
+        p.protocol = Protocol::Vrde;
+        p.rdp_tcp_port = 5001;
+        p.share_guest = "guest".into();
+        let p_json = serde_json::to_value(&p).unwrap();
+        assert_eq!(p_json["protocol"], "vrde");
+        let mut p: RemoteProfile = serde_json::from_value(p_json).unwrap();
+        p.ssh_folders.push(SharedFolder {name:"Mac".into(),path:"/tmp/share".into()});
+        assert!(validate_profile(&p).is_ok());
+        assert!(!rdp_arguments(&p,Backend::Sdl).unwrap().iter().any(|a|a.starts_with("/drive:")));
+        for bad in ["..", ".", "a/b", " "] {
+            p.ssh_folders[0].name=bad.into();
+            assert!(validate_profile(&p).is_err());
+        }
+    }
+
+    #[test]
+    fn saved_custom_tcp_port_reaches_freerdp() {
+        let mut p = profile();
+        p.host = "192.0.2.1".into();
+        p.rdp_tcp_port = 5001;
+        p.rdp_udp_port = 3389;
+        let saved: RemoteProfile = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+        assert_eq!(rdp_arguments(&saved, Backend::Sdl).unwrap()[0], "/v:192.0.2.1:5001");
     }
 
     #[test]

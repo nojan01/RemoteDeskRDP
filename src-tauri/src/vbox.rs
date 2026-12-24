@@ -21,22 +21,7 @@ esac"#,
 }
 
 fn run(ssh: &RemoteProfile, script: &str) -> Result<String, String> {
-    let output = Command::new("/usr/bin/ssh")
-        .args([
-            "-T",
-            "-x",
-            "-oBatchMode=yes",
-            "-oStrictHostKeyChecking=yes",
-            "-oClearAllForwardings=yes",
-            "-oConnectTimeout=10",
-            "-oServerAliveInterval=10",
-            "-oServerAliveCountMax=2",
-            "-p",
-        ])
-        .arg(ssh.ssh_port.to_string())
-        .arg("--")
-        .arg(ssh_target(ssh))
-        .arg(script)
+    let output = transport(ssh, script)
         .stdin(Stdio::null())
         .output()
         .map_err(|_| "err.vm")?;
@@ -46,12 +31,32 @@ fn run(ssh: &RemoteProfile, script: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
+pub(super) fn transport(ssh: &RemoteProfile, script: &str) -> Command {
+    let mut cmd = Command::new("/usr/bin/ssh");
+    cmd.args([
+        "-T",
+        "-x",
+        "-oBatchMode=yes",
+        "-oStrictHostKeyChecking=yes",
+        "-oClearAllForwardings=yes",
+        "-oConnectTimeout=10",
+        "-oServerAliveInterval=10",
+        "-oServerAliveCountMax=2",
+        "-p",
+    ])
+    .arg(ssh.ssh_port.to_string())
+    .arg("--")
+    .arg(ssh_target(ssh))
+    .arg(script);
+    cmd
+}
+
 pub(super) fn validate(p: &RemoteProfile) -> Result<(), String> {
     let name = p.vm_name.trim();
     if !p.vm_ssh.is_empty()
         && matches!(
             p.protocol,
-            Protocol::Rdp | Protocol::Rustdesk | Protocol::Vnc
+            Protocol::Rdp | Protocol::Vrde | Protocol::Rustdesk | Protocol::Vnc
         )
         && (name.is_empty()
             || name.starts_with('-')
@@ -165,9 +170,10 @@ pub(super) fn unlock(app: &tauri::AppHandle, p: RemoteProfile) -> Result<RemoteP
         validate_profile(target)?;
         Ok(target)
     };
-    let mut console = find(&p.vm_console, Protocol::Rdp)?.clone();
+    let mut console = find(&p.vm_console, Protocol::Rdp).or_else(|_|find(&p.vm_console, Protocol::Vrde))?.clone();
     console.clipboard = false;
     console.shared_folders.clear();
+    console.share_guest.clear();
     console.smartcard = false;
     console.printer = false;
     console.microphone = false;

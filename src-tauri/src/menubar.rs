@@ -318,6 +318,7 @@ pub(crate) fn on_menu_event(app: &AppHandle, id: &str) {
 fn protocol_label(protocol: &Protocol) -> &'static str {
     match protocol {
         Protocol::Rdp => "RDP",
+        Protocol::Vrde => "VRDE",
         Protocol::Rustdesk => "RustDesk",
         Protocol::Vnc => "VNC",
         Protocol::Ssh => "SSH",
