@@ -7,6 +7,7 @@ use std::net::{Ipv4Addr, UdpSocket};
 pub(super) struct Settings {
     pub(super) mac: String,
     broadcast: String,
+    direct: bool,
     system: String,
     unlock: String,
     delay: u16,
@@ -45,6 +46,17 @@ fn destination(pc: &Settings) -> Result<Ipv4Addr, String> {
 }
 pub(super) fn validate(p: &RemoteProfile) -> Result<(), String> {
     let c = &p.pc;
+    if matches!(p.protocol, Protocol::Rdp | Protocol::Vnc) {
+        if !c.direct {
+            return Ok(());
+        }
+        if !p.vm_ssh.is_empty() || (p.protocol == Protocol::Rdp && p.gateway_enabled) {
+            return Err("err.directWake".into());
+        }
+        packet(&c.mac)?;
+        destination(c)?;
+        return Ok(());
+    }
     if c.mac.is_empty() && c.unlock.is_empty() && c.system.is_empty() {
         return Ok(());
     }
@@ -136,8 +148,34 @@ fn step_for(
 ) -> Result<&'static str, String> {
     let p = all
         .iter()
-        .find(|p| p.id == profile_id && p.protocol == Protocol::Rustdesk)
+        .find(|p| {
+            p.id == profile_id
+                && matches!(
+                    p.protocol,
+                    Protocol::Rustdesk | Protocol::Rdp | Protocol::Vnc
+                )
+        })
         .ok_or("err.pcConfig")?;
+    if p.protocol != Protocol::Rustdesk {
+        validate_profile(p)?;
+        if !p.pc.direct {
+            return Err("err.directWake".into());
+        }
+        let port = if p.protocol == Protocol::Rdp {
+            p.rdp_tcp_port
+        } else {
+            p.vnc_port
+        };
+        return match action {
+            "probe" if vbox::port_ready(&p.host, port) => Ok("ready"),
+            "probe" => Ok("waiting"),
+            "wake" => {
+                wake(&p.pc)?;
+                Ok("waiting")
+            }
+            _ => Err("err.directWake".into()),
+        };
+    }
     validate(p)?;
     let ssh = |id: &str| -> Result<&RemoteProfile, String> {
         let target = all
@@ -240,6 +278,43 @@ mod tests {
             "ready"
         );
         assert!(step_for(&all, "test-rustdesk", "unlock", None, None).is_err());
+    }
+    #[test]
+    fn direct_desktop_probe() {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = server.local_addr().unwrap().port();
+        let check =
+            |p: &RemoteProfile, op| step_for(std::slice::from_ref(p), &p.id, op, None, None);
+        let mut p = crate::tests::profile();
+        p.host = "127.0.0.1".into();
+        p.pc.mac = "08:00:27:db:aa:ff".into();
+        p.pc.broadcast = "192.168.8.255".into();
+        p.rdp_tcp_port = port;
+        assert!(check(&p, "probe").is_err());
+        p.pc.direct = true;
+        assert_eq!(check(&p, "probe").unwrap(), "ready");
+        assert!(check(&p, "unlock").is_err());
+        p.gateway_enabled = true;
+        assert!(check(&p, "probe").is_err());
+        p.gateway_enabled = false;
+        p.protocol = Protocol::Vnc;
+        p.vnc_port = port;
+        assert_eq!(check(&p, "probe").unwrap(), "ready");
+        server.set_nonblocking(true).unwrap();
+        while let Ok((socket, _)) = server.accept() {
+            drop(socket);
+        }
+        drop(server);
+        // Parallel tests may briefly inherit the listener between fork and exec.
+        for _ in 0..40 {
+            if check(&p, "probe") == Ok("waiting") {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        assert_eq!(check(&p, "probe").unwrap(), "waiting");
+        p.vm_ssh = "host".into();
+        assert!(validate(&p).is_err());
     }
     #[test]
     fn loopback_datagram() {
