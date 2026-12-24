@@ -2,6 +2,12 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.34 – 2026-12-24
+
+- Direkte RDP- und VNC-Profile können den Zielrechner bei Bedarf per Wake-on-LAN wecken. Sobald der konfigurierte TCP-Port erreichbar ist, startet die Verbindung. SSH ist dafür nicht erforderlich.
+- Aktiviere „Vor dem Verbinden per Wake-on-LAN wecken“ und trage MAC- und Broadcast-Adresse ein. Für Macs mit aktivierter Netzwerkaktivierung ist das Aufwecken aus dem Ruhezustand vorgesehen.
+- Die deutsche und englische Hilfe erklärt die Einrichtung für Windows, Linux und macOS sowie RustDesk, LUKS, VirtualBox, COSMIC und SSHFS.
+
 ## 0.7.33 – 2026-12-24
 
 - Die VirtualBox-Konsole kann die Auflösung von Pop!_OS mit COSMIC über Gast-SSH an die Fenstergröße anpassen. Beim Vergrößern erhältst du mehr Arbeitsfläche.
