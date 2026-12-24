@@ -2,6 +2,12 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.32 – 2026-12-24
+
+- RustDesk kann einen PC per Wake-on-LAN wecken und vor dem Verbindungsaufbau eine verschlüsselte Linux-Systempartition per SSH entsperren.
+- Mac-Ordner lassen sich auch mit RustDesk über SSHFS freigeben. Leere Zielordner können erneut verwendet werden.
+- Wake-on-LAN und SSH im Bootsystem müssen am PC separat eingerichtet sein. Die App speichert die LUKS-Passphrase nicht.
+
 ## 0.7.31 – 2026-12-24
 
 - Eigener Verbindungstyp VirtualBox-Konsole (VRDE) mit optionalem VM-Start und SSHFS-Ordnerfreigabe über das Gastprofil.

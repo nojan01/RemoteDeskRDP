@@ -499,7 +499,15 @@ Im Linux-Gast werden OpenSSH und SSHFS mit der Option `passive` benötigt. Unter
 
 1. Im Profil „VirtualBox-Konsole (VRDE)“ unter „SSHFS-Ordnerfreigabe · SSH-Profil des Gasts“ das SSH-Profil **des Gasts** wählen. Das SSH-Profil für den VM-Start verweist weiterhin auf den VirtualBox-Host.
 2. Mac-Ordner hinzufügen, eindeutige Namen vergeben und speichern. Die SSHFS-Liste ist getrennt von den RDP-Laufwerken. Standard ist Lesezugriff. Schreibzugriff erlaubt auch das Löschen von Originaldateien.
-3. Die Konsole direkt starten. Nach dem Entsperren wartet die App bis zu 15 Minuten auf den SSH-Port. Unter `~/RemoteDeskRDP/<Freigabename>` erscheinen die Freigaben. Der Zielordner darf vorher nicht existieren. Nur vertrauenswürdige Gäste verwenden.
+3. Die Konsole direkt starten. Nach dem Entsperren wartet die App bis zu 15 Minuten auf den SSH-Port. Unter `~/RemoteDeskRDP/<Freigabename>` erscheinen die Freigaben. Bestehende Zielordner müssen leer sein. Nur vertrauenswürdige Gäste verwenden.
 4. Vor dem Schließen Dateien speichern und Kopiervorgänge abschließen. Beim Sitzungsende werden die SSH-Kanäle beendet. FUSE nutzt `auto_unmount`. Bei einem Abbruch ggf. mit `findmnt` prüfen, ob eine alte Einbindung zurückblieb.
 
 Pro Ordner verbindet ein ausgehender SSH-Kanal den passiven SSHFS-Client im Gast mit einem separat eingeschränkten macOS-SFTP-Prozess. Es gibt keinen lauschenden Port auf dem Mac. Die Funktion benötigt die macOS-Werkzeuge sandbox-exec und sftp-server. Es gibt keinen unbeschränkten Ersatz bei Fehlern. Die temporäre Entsperrkonsole vor RustDesk startet keine Freigaben.
+
+
+### RustDesk auf einem physischen Linux-PC
+
+1. SSH-Schlüsselanmeldung am laufenden Linux einrichten und als SSH-Profil sichern. Für LUKS zusätzlich einen SSH-Server im initramfs mit `cryptroot-unlock` einrichten und ein eigenes SSH-Profil mit anderem Port oder anderer Adresse anlegen. Beide Hostschlüssel vorab unabhängig prüfen und in known_hosts hinterlegen. Standard-Schlüssel oder SSH-Agent verwenden.
+2. Im RustDesk-Profil den VirtualBox-Start deaktivieren. Unter „PC starten · Wake-on-LAN und LUKS“ das Systemprofil und optional das Bootprofil wählen. Für Wake-on-LAN die MAC-Adresse der physischen Netzwerkkarte und die Broadcast-Adresse des lokalen Netzes eintragen. Wake-on-LAN muss in Firmware und Betriebssystem aktiviert sein.
+3. Beim Verbinden die LUKS-Passphrase auf Aufforderung einmalig eingeben. Die App übergibt sie über die SSH-Standardeingabe an `cryptroot-unlock`. Der Ablauf unterstützt ein Volume und einen Versuch. Nach erfolgreicher SSH-Prüfung des laufenden Systems und der Startverzögerung öffnet sich RustDesk. Die Desktop-Anmeldung bleibt separat.
+4. Für Ordnerfreigaben das SSH-Profil des laufenden Systems auswählen, auf Linux sshfs installieren und Mac-Ordner hinzufügen. Die Freigaben erscheinen unter `~/RemoteDeskRDP/` und sind zunächst schreibgeschützt. Nur vertrauenswürdige Rechner verwenden. Die Freigaben sind an den gestarteten RustDesk-Prozess gebunden. Beim Schließen eines einzelnen Tabs bei Bedarf „Freigaben trennen“ wählen.

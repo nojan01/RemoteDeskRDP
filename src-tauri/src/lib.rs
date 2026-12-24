@@ -17,6 +17,7 @@ mod menubar;
 mod desklet;
 mod vbox;
 mod reverse_share;
+mod pc;
 
 // Die App heisst seit der Umbenennung RemoteDeskRDP. Die folgenden drei
 // Bezeichner behalten trotzdem den alten Namen: An ihnen haengen der
@@ -61,6 +62,8 @@ const DEFAULT_HEIGHT: u16 = 1000;
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RemoteProfile {
+    #[serde(default)]
+    pc: pc::Settings,
     #[serde(default)]
     vm_ssh: String,
     #[serde(default)]
@@ -452,6 +455,7 @@ fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
         return Err("err.profileNeedsIdAndName".into());
     }
     if profile.protocol == Protocol::Rustdesk {
+        pc::validate(profile)?;
         return rustdesk_id(&profile.host).map(|_| ());
     }
     // Objekt-Speicher lebt nur noch als Altbestand in der Profildatei.
@@ -2338,12 +2342,15 @@ fn connect_profile_blocking(app: &tauri::AppHandle, profile: RemoteProfile) -> R
         Protocol::Rustdesk => {
             let profile = vbox::unlock(app, profile)?;
             let mut open = Command::new("/usr/bin/open");
-            if profile.started.is_some() {
+            if profile.started.is_some() || (!profile.share_guest.is_empty() && !profile.ssh_folders.is_empty()) {
                 let mut child = open.args(["-W", "-n", "-a", "RustDesk", "--args"])
                     .args(rustdesk_arguments(&profile)?).spawn().map_err(|_| "err.rustdeskStart")?;
                 let handle = app.clone();
+                let shares = reverse_share::launch(app, &profile);
                 std::thread::spawn(move || {
-                    if child.wait().is_ok_and(|s| s.success()) { vbox::finish(&handle, profile.started); }
+                    let result = child.wait();
+                    drop(shares);
+                    if result.is_ok_and(|s| s.success()) { vbox::finish(&handle, profile.started); }
                     else { let _ = handle.emit("session-failed", SessionFailed { id: profile.id, message: "err.rustdeskStart".into() }); }
                 });
                 return Ok(());
@@ -3300,7 +3307,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![rustdesk_update::rustdesk_status, rustdesk_update::open_rustdesk_installer, create_desklet_shortcut, desklet::validate_vm_address, desklet::ping_vm, desklet::open_vm_desklet, list_profiles, save_profile, delete_profile, create_desktop_shortcut, save_password, load_password, forget_password, save_gateway_password, load_gateway_password, forget_gateway_password, connect_profile, start_vnc_session, start_ssh_session, write_ssh_session, resize_ssh_session, stop_ssh_session, close_terminal_session, minimize_terminal_window, take_pending_link, minimize_window, app_version, set_update_menu_label, menubar::get_app_settings, menubar::set_app_settings, menubar::set_tray_labels, menubar::reveal_main_window, active_session_count, restart_application, list_monitors, check_local_network, open_local_network_settings])
+        .invoke_handler(tauri::generate_handler![pc::pc_step,reverse_share::stop_rustdesk_shares,rustdesk_update::rustdesk_status, rustdesk_update::open_rustdesk_installer, create_desklet_shortcut, desklet::validate_vm_address, desklet::ping_vm, desklet::open_vm_desklet, list_profiles, save_profile, delete_profile, create_desktop_shortcut, save_password, load_password, forget_password, save_gateway_password, load_gateway_password, forget_gateway_password, connect_profile, start_vnc_session, start_ssh_session, write_ssh_session, resize_ssh_session, stop_ssh_session, close_terminal_session, minimize_terminal_window, take_pending_link, minimize_window, app_version, set_update_menu_label, menubar::get_app_settings, menubar::set_app_settings, menubar::set_tray_labels, menubar::reveal_main_window, active_session_count, restart_application, list_monitors, check_local_network, open_local_network_settings])
         .build(tauri::generate_context!())
         .expect("Fehler beim Start von RemoteDeskRDP");
     app.run(|app, event| {
@@ -3618,6 +3625,7 @@ mod tests {
         RemoteProfile {
             id: "id".into(),
             name: "Test".into(),
+            pc: pc::Settings::default(),
             protocol: Protocol::Rdp,
             vm_console: String::new(), vm_guest: String::new(), vm_ssh: String::new(), vm_name: String::new(), vm_wait: 30, vm_stop: false, started: None,
             rustdesk_mode: RustDeskMode::Desktop,
