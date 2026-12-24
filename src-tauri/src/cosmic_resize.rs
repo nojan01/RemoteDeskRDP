@@ -24,7 +24,7 @@ fn number(d: &CFDictionary, key: &str) -> Option<u32> {
 }
 
 // Window metadata only. Ignore the connection dialog, overlays and minimized windows.
-fn viewport(pid: u32) -> Option<Size> {
+pub(super) fn viewport(pid: u32) -> Option<Size> {
     let list = window::copy_window_info(window::kCGWindowListOptionOnScreenOnly, 0)?;
     let (w, h) = list
         .iter()

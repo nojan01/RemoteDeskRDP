@@ -19,6 +19,8 @@ mod vbox;
 mod reverse_share;
 #[cfg(target_os = "macos")]
 mod cosmic_resize;
+#[cfg(target_os = "macos")]
+mod wayland;
 mod pc;
 
 // Die App heisst seit der Umbenennung RemoteDeskRDP. Die folgenden drei
@@ -169,6 +171,8 @@ struct RemoteProfile {
     shared_folders: Vec<SharedFolder>,
     #[serde(default)]
     resize_guest: String,
+    #[serde(default)]
+    resize_output: String,
     #[serde(default)]
     share_guest: String,
     #[serde(default)]
@@ -2352,6 +2356,27 @@ fn connect_profile_blocking(app: &tauri::AppHandle, profile: RemoteProfile) -> R
         Protocol::Rdp => connect_rdp(app, &vbox::prepare(profile)?),
         Protocol::Rustdesk => {
             let profile = vbox::unlock(app, profile)?;
+            #[cfg(target_os = "macos")]
+            if wayland::enabled(&profile) {
+                let guest = wayland::target(&profile)?;
+                // open -W returns the launcher's PID, not the RustDesk window owner.
+                let mut child = wayland::client()?.args(rustdesk_arguments(&profile)?)
+                    .spawn().map_err(|_| "err.rustdeskStart")?;
+                let handle = app.clone();
+                let events = handle.clone();
+                let watch = wayland::launch(guest, profile.resize_output.clone(), child.id(), move || {
+                    let _ = events.emit("resize-unavailable", ());
+                });
+                let shares = reverse_share::launch(app, &profile);
+                std::thread::spawn(move || {
+                    let result = child.wait();
+                    drop(shares);
+                    watch.stop();
+                    if result.is_ok_and(|s| s.success()) { vbox::finish(&handle, profile.started); }
+                    else { let _ = handle.emit("session-failed", SessionFailed { id: profile.id, message: "err.rustdeskStart".into() }); }
+                });
+                return Ok(());
+            }
             let mut open = Command::new("/usr/bin/open");
             if profile.started.is_some() || (!profile.share_guest.is_empty() && !profile.ssh_folders.is_empty()) {
                 let mut child = open.args(["-W", "-n", "-a", "RustDesk", "--args"])
@@ -3676,7 +3701,7 @@ mod tests {
             height: DEFAULT_HEIGHT,
             resize_behavior: ResizeBehavior::Dynamic,
             color_depth: ColorDepth::Auto,
-            shared_folders: Vec::new(), resize_guest: String::new(), share_guest: String::new(), share_write: false, ssh_folders: Vec::new(),
+            shared_folders: Vec::new(), resize_guest: String::new(), resize_output: String::new(), share_guest: String::new(), share_write: false, ssh_folders: Vec::new(),
             printer: false,
             smartcard: false,
             video: false,

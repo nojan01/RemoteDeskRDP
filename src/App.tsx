@@ -73,7 +73,7 @@ function linkFingerprint(profile: RemoteProfile, ssh?: RemoteProfile, targets?: 
     ...(profile.vmSsh ? [profile.vmSsh, profile.vmName, profile.vmWait, profile.vmStop, ssh?.host, ssh?.username, ssh?.sshPort] : []),
     ...(profile.protocol === "rustdesk" ? [profile.rustdeskMode, profile.rustdeskRelay,
       profile.rustdeskApproval, profile.rustdeskConfirm] : []),
-    ...(profile.protocol === "vrde" && profile.resizeGuest ? [profile.resizeGuest, profile.resizeBehavior,
+    ...(["vrde","rustdesk"].includes(profile.protocol) && profile.resizeGuest ? [profile.resizeGuest, profile.resizeBehavior, ...(profile.protocol === "rustdesk" ? [profile.resizeOutput] : []),
       targets?.filter(p => p.id === profile.resizeGuest).map(p => [p.host,p.username,p.sshPort])] : []),
     ...(profile.vmConsole ? [profile.vmConsole, profile.vmGuest, targets?.filter(p => p.id === profile.vmConsole || p.id === profile.vmGuest).map(p => [p.id, p.protocol, p.host, p.username, p.rdpTcpPort, p.sshPort, p.gatewayEnabled, p.gatewayHost, p.gatewayPort])] : []),
     ...(["vrde","rustdesk"].includes(profile.protocol) && profile.shareGuest ? [profile.shareGuest, profile.shareWrite, profile.sshFolders,
@@ -456,6 +456,7 @@ export function App() {
     await listen<{ id: string; message: string }>("share-failed", event => {
       setStatus({key: event.payload.message});
     });
+    await listen("resize-unavailable", () => setStatus({key:"state.resizeUnavailable"}));
     await listen<{ id: string; message: string }>("session-failed", (event) => {
       void revealMainWindow().catch(() => {});
       setStatus({ key: "state.connectFailed", error: event.payload.message });
@@ -680,6 +681,7 @@ export function App() {
               }
               if (next !== current().protocol) {
                 update("resizeGuest","");
+                update("resizeOutput","");
                 update("pc",emptyProfile().pc);
               }
               if (next === "vrde") {
@@ -788,6 +790,22 @@ export function App() {
               </select>
             </label>
             <p>{t("rustdesk.hint." + current().rustdeskMode)}</p>
+            <Show when={current().rustdeskMode === "desktop"}>
+            <label class="select-label"><span>{t("display.wayland")}</span>
+              <select value={current().resizeGuest || ""} onChange={e => {update("resizeGuest", e.currentTarget.value); update("resizeOutput","");}}>
+                <option value="">{t("vm.off")}</option>
+                <For each={profiles().filter(p => p.protocol === "ssh" && p.id !== current().vmSsh)}>{g =>
+                  <option value={g.id} selected={current().resizeGuest === g.id}>{g.name} · {g.username}@{g.host}</option>
+                }</For>
+              </select>
+              <small>{t("display.remoteNote")}</small>
+            </label>
+              <Show when={current().resizeGuest}>
+                <label><span>{t("display.output")}</span>
+                  <input value={current().resizeOutput || ""} placeholder={t("display.autoOutput")} onInput={e => update("resizeOutput", e.currentTarget.value.trim())} />
+                </label>
+              </Show>
+            </Show>
             <div class="toggle-grid">
               <Toggle label={t("rustdesk.relay")} checked={current().rustdeskRelay} onChange={v => update("rustdeskRelay", v)} />
               <Toggle label={t("rustdesk.approval")} checked={current().rustdeskApproval} onChange={v => update("rustdeskApproval", v)} />
@@ -872,14 +890,14 @@ export function App() {
             <option value="fixed">{t("display.resize.fixed")}</option>
           </select></label>
           <Show when={vrde() && !current().multimon && current().resizeBehavior === "scale"}>
-            <label class="select-label"><span>{t("display.cosmic")}</span>
+            <label class="select-label"><span>{t("display.wayland")}</span>
               <select value={current().resizeGuest || ""} onChange={e => update("resizeGuest", e.currentTarget.value)}>
                 <option value="">{t("vm.off")}</option>
                 <For each={profiles().filter(p => p.protocol === "ssh" && p.id !== current().vmSsh)}>{g =>
                   <option value={g.id} selected={current().resizeGuest === g.id}>{g.name} · {g.username}@{g.host}</option>
                 }</For>
               </select>
-              <small>{t("display.cosmicNote")}</small>
+              <small>{t("display.waylandNote")}</small>
             </label>
           </Show>
           <label class="select-label"><span>{t("display.depth")}</span><select value={current().colorDepth} onChange={(event) => update("colorDepth", event.currentTarget.value as ColorDepth)}>
