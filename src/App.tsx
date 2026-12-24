@@ -112,6 +112,14 @@ export function App() {
   const [profiles, setProfiles] = createSignal<RemoteProfile[]>([]);
   const [current, setCurrent] = createSignal<RemoteProfile>(emptyProfile());
   const [selectedId, setSelectedId] = createSignal<string | null>(null);
+  // Only the generated name of an unsaved draft follows language changes.
+  let draftNameEdited = false;
+  createEffect(() => {
+    const name = t("top.untitled");
+    if (!untrack(selectedId) && !draftNameEdited) {
+      setCurrent(profile => profile.name === name ? profile : { ...profile, name });
+    }
+  });
   const [status, setStatus] = createSignal<Status>({ key: "state.ready" });
   // true = Freigabe „Lokales Netzwerk“ fehlt; null = ausgeblendet/unbekannt.
   const [localNetworkDenied, setLocalNetworkDenied] = createSignal<boolean | null>(null);
@@ -493,6 +501,7 @@ export function App() {
   };
 
   const update = <K extends Field>(field: K, value: RemoteProfile[K]) => {
+    if (field === "name") draftNameEdited = true;
     setCurrent((profile) => ({ ...profile, [field]: value }));
     setDirty(true);
   };
@@ -527,6 +536,7 @@ export function App() {
   const newProfile = () => {
     secretLoadGeneration++;
     resetMonitors();
+    draftNameEdited = false;
     const profile = emptyProfile();
     setCurrent(profile); setSelectedId(null); setPassword(""); setGatewayPassword("");
     storedPassword = ""; storedGatewayPassword = "";
