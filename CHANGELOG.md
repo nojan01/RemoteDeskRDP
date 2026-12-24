@@ -2,6 +2,12 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.36 – 2026-12-24
+
+- RustDesk-Desktopprofile können die Wayland-Auflösung über SSH an die Fenstergröße anpassen. Die App wählt den nächsten verfügbaren Modus und versucht beim Beenden des gestarteten RustDesk-Prozesses, die ursprüngliche Auflösung wiederherzustellen.
+- Wähle unter „Wayland-Auflösung über SSH anpassen“ das SSH-Profil des angemeldeten Linux-Benutzers. Das Ziel benötigt Python 3, SSH-Schlüsselanmeldung und ein passendes Anzeigewerkzeug. Bei mehreren Bildschirmen den Ausgang angeben. GNOME erfordert einen aktiven Einzelbildschirm.
+- Die Funktion ist standardmäßig aus. Auf Pop!_OS mit RustDesk live getestet, für GNOME, Plasma, Sway und wlr-randr mit Testdaten geprüft. Die deutsche und englische Hilfe wurde aktualisiert.
+
 ## 0.7.35 – 2026-12-24
 
 - Beim Sprachwechsel aktualisiert sich der vorgegebene Name einer neuen Verbindung in der Überschrift und im Feld für den Anzeigenamen.

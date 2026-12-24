@@ -45,7 +45,7 @@ export type RemoteProfile = {
   height: number;
   resizeBehavior: ResizeBehavior;
   colorDepth: ColorDepth;
-  resizeGuest: string; shareGuest: string; shareWrite: boolean; sshFolders: SharedFolder[];
+  resizeGuest: string; resizeOutput: string; shareGuest: string; shareWrite: boolean; sshFolders: SharedFolder[];
   sharedFolders: SharedFolder[];
   printer: boolean;
   smartcard: boolean;
@@ -122,7 +122,7 @@ export const emptyProfile = (): RemoteProfile => ({
   height: 1000,
   resizeBehavior: "dynamic",
   colorDepth: "auto",
-  resizeGuest: "", shareGuest: "", shareWrite: false, sshFolders: [],
+  resizeGuest: "", resizeOutput: "", shareGuest: "", shareWrite: false, sshFolders: [],
   sharedFolders: [],
   printer: false,
   smartcard: false,
