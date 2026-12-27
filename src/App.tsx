@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { For, Show, createEffect, createSignal, onCleanup, onMount, untrack } from "solid-js";
+import { For, Index, Show, createEffect, createSignal, onCleanup, onMount, untrack } from "solid-js";
 import RFB from "@novnc/novnc";
 import { openVmDesklet, checkLocalNetwork, closeTerminalSession, connectProfile, createDesktopShortcut, deleteProfile, forgetGatewayPassword, forgetPassword, listMonitors, listProfiles, loadGatewayPassword, loadPassword, minimizeWindow, openLocalNetworkSettings, revealMainWindow, saveGatewayPassword, savePassword, saveProfile, setTrayLabels, setUpdateMenuLabel, startVncSession, takePendingLink, getAppSettings, setAppSettings, type AppSettings } from "./api";
 import { checkForUpdates, type UpdateReporter } from "./updater";
@@ -990,13 +990,14 @@ export function App() {
             <Show when={sshShares() ? current().shareGuest : folderMode() === "native"}>
             <div class="shares-head"><span>{t("session.shares")}</span><button class="secondary small" onClick={addFolder}>{t("session.addFolder")}</button></div>
             <Show when={activeFolders().length > 0} fallback={<p class="shares-empty">{t(sshShares() ? "shares.empty" : "session.noShares")}</p>}>
-              <ul class="share-list"><For each={activeFolders()}>{(folder, index) => (
+              {/* Keep the input mounted when typing replaces the folder object. */}
+              <ul class="share-list"><Index each={activeFolders()}>{(folder, index) => (
                 <li>
-                  <input value={folder.name} onInput={(event) => renameFolder(index(), event.currentTarget.value)} aria-label={t("session.shareName")} />
-                  <span title={folder.path}>{folder.path}</span>
-                  <button class="danger-quiet" onClick={() => removeFolder(index())} aria-label={t("session.removeShare")}>{t("session.remove")}</button>
+                  <input value={folder().name} onInput={(event) => renameFolder(index, event.currentTarget.value)} aria-label={t("session.shareName")} />
+                  <span title={folder().path}>{folder().path}</span>
+                  <button class="danger-quiet" onClick={() => removeFolder(index)} aria-label={t("session.removeShare")}>{t("session.remove")}</button>
                 </li>
-              )}</For></ul>
+              )}</Index></ul>
             </Show>
             </Show>
           </div>
