@@ -11,8 +11,8 @@ export const connectProfile = (profile: RemoteProfile) =>
   invoke<void>("connect_profile", { profile });
 export const startVncSession = (profile: RemoteProfile) =>
   invoke<{ websocketUrl: string }>("start_vnc_session", { profile });
-export const startSshSession = (profile: RemoteProfile, columns: number, rows: number) =>
-  invoke<void>("start_ssh_session", { profile, columns, rows });
+export const startSshSession = (profile: RemoteProfile, columns: number, rows: number, keySetup?: "unix" | "windows") =>
+  invoke<void>("start_ssh_session", { profile, columns, rows, keySetup });
 export const writeSshSession = (profileId: string, data: number[]) =>
   invoke<void>("write_ssh_session", { profileId, data });
 export const resizeSshSession = (profileId: string, columns: number, rows: number) =>
