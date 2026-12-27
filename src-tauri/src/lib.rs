@@ -18,6 +18,7 @@ mod desklet;
 mod vbox;
 mod reverse_share;
 mod linux_audio;
+mod cups;
 #[cfg(target_os = "macos")]
 mod cosmic_resize;
 #[cfg(target_os = "macos")]
@@ -168,6 +169,12 @@ struct RemoteProfile {
     audio: bool,
     #[serde(default)]
     audio_ssh: String,
+    #[serde(default)]
+    rdp_target: cups::Target,
+    #[serde(default)]
+    cups_ssh: String,
+    #[serde(default)]
+    mac_printer: String,
     // Ältere Profile kennen die Anzeigefelder noch nicht.
     #[serde(default)]
     display_mode: DisplayMode,
@@ -473,6 +480,9 @@ fn validate_shared_folder(folder: &SharedFolder) -> Result<(), String> {
 fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
     vbox::validate(profile)?;
     reverse_share::validate(profile)?;
+    if cups::enabled(profile) && profile.mac_printer.is_empty() {
+        return Err("cups.missing".into());
+    }
     if matches!(profile.protocol, Protocol::Rdp | Protocol::Vnc) {
         pc::validate(profile)?;
     }
@@ -502,7 +512,7 @@ fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
     }
     ensure_single_line(&profile.username)?;
     ensure_single_line(&profile.domain)?;
-    if profile.protocol == Protocol::Rdp && profile.folder_mode == FolderMode::Native {
+    if profile.protocol == Protocol::Rdp && profile.folder_mode == FolderMode::Native && !matches!(profile.rdp_target, cups::Target::Gnome | cups::Target::Krdp) {
         for folder in &profile.shared_folders {
             validate_shared_folder(folder)?;
         }
@@ -1284,7 +1294,7 @@ fn rdp_arguments(profile: &RemoteProfile, backend: Backend) -> Result<Vec<String
     if profile.scale_desktop != 0 {
         arguments.push(format!("/scale-desktop:{}", profile.scale_desktop));
     }
-    if profile.admin_session {
+    if profile.admin_session && !profile.rdp_target.linux() {
         arguments.push("+admin".into());
     }
     if profile.entra_id {
@@ -1302,26 +1312,26 @@ fn rdp_arguments(profile: &RemoteProfile, backend: Backend) -> Result<Vec<String
     if profile.audio {
         arguments.push("/sound".into());
     }
-    if profile.microphone {
+    if profile.microphone && profile.rdp_target != cups::Target::Krdp {
         arguments.push("/microphone".into());
     }
     // Ohne Argument reicht FreeRDP alle über CUPS eingerichteten Drucker
     // weiter. Das Backend ist mit WITH_CUPS gebaut und gegen libcups
     // gelinkt; die Treiberzuordnung übernimmt die Gegenstelle.
-    if profile.printer {
+    if profile.printer && !profile.rdp_target.linux() {
         arguments.push("/printer".into());
     }
     // winpr lädt PCSC zur Laufzeit aus /System/Library/Frameworks; ein
     // eigener Dienst wie pcscd unter Linux ist auf macOS nicht nötig.
-    if profile.smartcard {
+    if profile.smartcard && !profile.rdp_target.linux() {
         arguments.push("/smartcard".into());
     }
     // Beschleunigt die Videowiedergabe *innerhalb* der Sitzung (MS-RDPEVOR).
     // Das ist keine Webcam-Weiterleitung -- die kann FreeRDP auf macOS nicht.
-    if profile.video {
+    if profile.video && !profile.rdp_target.linux() {
         arguments.push("/video".into());
     }
-    if profile.protocol == Protocol::Rdp && profile.folder_mode == FolderMode::Native { arguments.extend(drive_arguments(profile)?); }
+    if profile.protocol == Protocol::Rdp && profile.folder_mode == FolderMode::Native && !matches!(profile.rdp_target, cups::Target::Gnome | cups::Target::Krdp) { arguments.extend(drive_arguments(profile)?); }
     arguments.extend(gateway_arguments(profile)?);
     // Ohne diesen Schalter gibt FreeRDP bei einem kurzen Aussetzer sofort auf.
     // Wirksam wird er nur, wenn der Server beim Anmelden ein
@@ -2023,6 +2033,7 @@ fn spawn_session(app: &tauri::AppHandle, profile: &RemoteProfile, retry: bool, c
     let resize = cosmic_resize::launch(profile, child.id());
     let shares = reverse_share::launch(app, profile);
     linux_audio::launch(app, profile);
+    let printing = reverse_share::launch_printer(app, profile);
     let vm = profile.started.clone();
     let retry_profile = retry.then(|| profile.clone());
     // Verhindert einen Zombie-Prozess, sobald die Sitzung beendet wird, und
@@ -2033,6 +2044,7 @@ fn spawn_session(app: &tauri::AppHandle, profile: &RemoteProfile, retry: bool, c
         #[cfg(target_os = "macos")]
         drop(resize);
         drop(shares);
+        drop(printing);
         // Warum die Sitzung endete, gehört ans Ende des Protokolls – sonst
         // steht dort nur abgeschnittener Verkehr und niemand weiss, ob
         // FreeRDP abstürzte, sich beendete oder getrennt wurde.
@@ -3382,7 +3394,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![linux_audio::linux_audio_step,pc::pc_step,reverse_share::stop_rustdesk_shares,rustdesk_update::rustdesk_status, rustdesk_update::open_rustdesk_installer, create_desklet_shortcut, desklet::validate_vm_address, desklet::ping_vm, desklet::open_vm_desklet, list_profiles, save_profile, delete_profile, create_desktop_shortcut, save_password, load_password, forget_password, save_gateway_password, load_gateway_password, forget_gateway_password, connect_profile, start_vnc_session, start_ssh_session, write_ssh_session, resize_ssh_session, stop_ssh_session, close_terminal_session, minimize_terminal_window, take_pending_link, minimize_window, app_version, set_update_menu_label, menubar::get_app_settings, menubar::set_app_settings, menubar::set_tray_labels, menubar::reveal_main_window, active_session_count, restart_application, list_monitors, check_local_network, open_local_network_settings])
+        .invoke_handler(tauri::generate_handler![cups::mac_printers,linux_audio::linux_audio_step,pc::pc_step,reverse_share::stop_rustdesk_shares,rustdesk_update::rustdesk_status, rustdesk_update::open_rustdesk_installer, create_desklet_shortcut, desklet::validate_vm_address, desklet::ping_vm, desklet::open_vm_desklet, list_profiles, save_profile, delete_profile, create_desktop_shortcut, save_password, load_password, forget_password, save_gateway_password, load_gateway_password, forget_gateway_password, connect_profile, start_vnc_session, start_ssh_session, write_ssh_session, resize_ssh_session, stop_ssh_session, close_terminal_session, minimize_terminal_window, take_pending_link, minimize_window, app_version, set_update_menu_label, menubar::get_app_settings, menubar::set_app_settings, menubar::set_tray_labels, menubar::reveal_main_window, active_session_count, restart_application, list_monitors, check_local_network, open_local_network_settings])
         .build(tauri::generate_context!())
         .expect("Fehler beim Start von RemoteDeskRDP");
     app.run(|app, event| {
@@ -3736,6 +3748,9 @@ mod tests {
             clipboard: true,
             audio: false,
             audio_ssh: String::new(),
+            rdp_target: cups::Target::Other,
+            cups_ssh: String::new(),
+            mac_printer: String::new(),
             display_mode: DisplayMode::Window,
             width: DEFAULT_WIDTH,
             height: DEFAULT_HEIGHT,

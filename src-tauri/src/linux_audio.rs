@@ -9,7 +9,10 @@ pub(super) enum Action {
 }
 
 fn enabled(p: &RemoteProfile) -> bool {
-    p.protocol == Protocol::Rdp && p.audio && !p.audio_ssh.is_empty()
+    p.protocol == Protocol::Rdp
+        && p.rdp_target != cups::Target::Windows
+        && p.audio
+        && !p.audio_ssh.is_empty()
 }
 
 fn run(p: &RemoteProfile, action: Action) -> Result<(), String> {

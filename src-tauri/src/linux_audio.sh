@@ -39,5 +39,13 @@ if ! has_sink "$list"; then
   fi
 fi
 if [ "$1" = test ]; then
-  timeout 5 pw-play --volume=0.25 /usr/share/sounds/freedesktop/stereo/message.oga || exit 45
+  if command -v python3 >/dev/null; then
+    python3 -c 'import math,struct,sys
+for i in range(120000):
+    v=int(2900*min(1,i/480,(119999-i)/480)*math.sin(2*math.pi*550*i/48000))
+    sys.stdout.buffer.write(struct.pack("<hh",v,v))' |
+      timeout 7 pw-play --raw --rate=48000 --channels=2 --format=s16 - || exit 45
+  else
+    timeout 5 pw-play --volume=0.25 /usr/share/sounds/freedesktop/stereo/message.oga || exit 45
+  fi
 fi

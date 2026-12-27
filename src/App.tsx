@@ -70,6 +70,8 @@ function linkFingerprint(profile: RemoteProfile, ssh?: RemoteProfile, targets?: 
   return JSON.stringify([
     profile.id, profile.protocol, profile.host, profile.username,
     ...(["rdp","vnc"].includes(profile.protocol) && profile.pc?.direct ? [profile.pc.mac,profile.pc.broadcast,profile.rdpTcpPort,profile.vncPort] : []),
+    ...(profile.protocol === "rdp" && profile.rdpTarget !== "other" ? [profile.rdpTarget,profile.cupsSsh,profile.macPrinter,
+      targets?.filter(p => p.id === profile.cupsSsh).map(p => [p.host,p.username,p.sshPort])] : []),
     ...(profile.protocol === "rdp" && profile.audio && profile.audioSsh ? [profile.audioSsh,
       targets?.filter(p => p.id === profile.audioSsh).map(p => [p.host,p.username,p.sshPort])] : []),
     ...(profile.vmSsh ? [profile.vmSsh, profile.vmName, profile.vmWait, profile.vmStop, ssh?.host, ssh?.username, ssh?.sshPort] : []),
@@ -520,7 +522,12 @@ export function App() {
   };
   const vrde = () => current().protocol === "vrde";
   const graphicalRdp = () => vrde() || current().protocol === "rdp";
-  const audioTargets = () => profiles().filter(p => p.protocol === "ssh" && p.id !== current().vmSsh &&
+  const linuxRdp = () => current().protocol === "rdp" && ["gnome","xrdp","krdp"].includes(current().rdpTarget);
+  const nativeDrives = () => current().protocol === "rdp" && !["gnome","krdp"].includes(current().rdpTarget);
+  const [macPrinters,setMacPrinters] = createSignal<string[]>([]);
+  const refreshPrinters = () => invoke<string[]>("mac_printers").then(setMacPrinters).catch(() => setStatus({key:"cups.error"}));
+  createEffect(() => { if (linuxRdp()) void refreshPrinters(); });
+  const matchingSshProfiles = () => profiles().filter(p => p.protocol === "ssh" && p.id !== current().vmSsh &&
     p.host.trim().toLowerCase() === current().host.trim().toLowerCase() &&
     p.username.trim() && p.username.trim() === current().username.trim());
   const [audioBusy, setAudioBusy] = createSignal(false);
@@ -536,7 +543,7 @@ export function App() {
     } finally { setAudioBusy(false); }
   };
   const desktopShares = () => ["rdp", "vnc"].includes(current().protocol);
-  const folderMode = () => current().protocol === "vnc" && current().folderMode === "native" ? "off" : current().folderMode;
+  const folderMode = () => !nativeDrives() && current().folderMode === "native" ? "off" : current().folderMode;
   const sshShares = () => !desktopShares() || folderMode() === "sshfs";
   const config = () => current().pc ?? {system:"",unlock:"",mac:"",broadcast:"",delay:0};
   const changePc = (patch: Partial<RemoteProfile["pc"]>) => update("pc",{...config(),...patch});
@@ -707,6 +714,8 @@ export function App() {
               if (next !== current().protocol) {
                 update("folderMode","off");
                 update("audioSsh","");
+                update("cupsSsh","");
+                update("rdpTarget","other");
                 update("shareGuest","");
                 update("shareWrite",false);
                 update("resizeGuest","");
@@ -721,6 +730,20 @@ export function App() {
               }
               if (!(graphicalRdp() && ["vrde","rdp"].includes(next))) setPassword("");
               update("protocol", next); setRevealPassword(false); }}><option value="rdp">{t("protocol.rdp")}</option><option value="vrde">{t("protocol.vrde")}</option><option value="rustdesk">{t("protocol.rustdesk")}</option><option value="vnc">{t("protocol.vnc")}</option><option value="ssh">{t("protocol.ssh")}</option><option value="sftp">{t("protocol.sftp")}</option><option value="mosh">{t("protocol.mosh")}</option></select></label>
+            <Show when={current().protocol === "rdp"}>
+              <label class="wide"><span>{t("target.label")}</span>
+                <select value={current().rdpTarget} onChange={event => {
+                  update("rdpTarget",event.currentTarget.value as RemoteProfile["rdpTarget"]);
+                  update("cupsSsh","");
+                }}>
+                  <option value="other">{t("target.other")}</option>
+                  <option value="windows">Windows</option>
+                  <option value="gnome">Linux · GNOME Remote Desktop</option>
+                  <option value="xrdp">Linux · xRDP</option>
+                  <option value="krdp">Linux · KDE KRdp</option>
+                </select>
+              </label>
+            </Show>
             <label class="wide"><span>{t(current().protocol === "rustdesk" ? "field.rustdeskId" : "field.host")}</span><input value={current().host} onInput={(event) => update("host", event.currentTarget.value)} placeholder={current().protocol === "rustdesk" ? "123 456 789" : t("field.hostPlaceholder")} /></label>
             <Show when={current().protocol !== "vnc" && current().protocol !== "rustdesk"}><label><span>{t("field.username")}</span><input value={current().username} onInput={(event) => update("username", event.currentTarget.value)} placeholder={current().entraId ? t("field.entraIdUser") : t("field.optional")} /></label>
               <Show when={graphicalRdp()}>
@@ -966,23 +989,61 @@ export function App() {
         </section></Show>
 
         <Show when={desktopShares() || vrde() || current().protocol==="rustdesk"}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("session.eyebrow")}</span><h2>{t("session.title")}</h2></div><span class="keychain">{t("session.keychain")}</span></div>
-          <Show when={graphicalRdp()}><div class="toggle-grid"><Toggle label={t("session.clipboard")} checked={current().clipboard} onChange={(value) => update("clipboard", value)} /><Toggle label={t("session.audio")} checked={current().audio} onChange={(value) => update("audio", value)} /><Show when={!vrde()}><Toggle label={t("session.printer")} checked={current().printer} onChange={(value) => update("printer", value)} /><Toggle label={t("session.smartcard")} checked={current().smartcard} onChange={(value) => update("smartcard", value)} /><Toggle label={t("session.video")} checked={current().video} onChange={(value) => update("video", value)} /><Toggle label={t("session.microphone")} checked={current().microphone} onChange={(value) => update("microphone", value)} /><Toggle label={t("session.admin")} checked={current().adminSession} onChange={(value) => update("adminSession", value)} /></Show></div>
+          <Show when={graphicalRdp()}><div class="toggle-grid">
+            <Toggle label={t("session.clipboard")} checked={current().clipboard} onChange={(value) => update("clipboard", value)} />
+            <Toggle label={t("session.audio")} checked={current().audio} onChange={(value) => update("audio", value)} />
+            <Show when={!vrde() && !linuxRdp()}>
+              <Toggle label={t("session.printer")} checked={current().printer} onChange={(value) => update("printer", value)} />
+              <Toggle label={t("session.smartcard")} checked={current().smartcard} onChange={(value) => update("smartcard", value)} />
+              <Toggle label={t("session.video")} checked={current().video} onChange={(value) => update("video", value)} />
+              <Toggle label={t("session.admin")} checked={current().adminSession} onChange={(value) => update("adminSession", value)} />
+            </Show>
+            <Show when={!vrde() && current().rdpTarget !== "krdp"}>
+              <Toggle label={t("session.microphone")} checked={current().microphone} onChange={(value) => update("microphone", value)} />
+            </Show>
+          </div></Show>
+          <Show when={linuxRdp()}>
+            <div class="shares">
+              <label class="select-label">{t("cups.title")}
+                <select value={current().cupsSsh} onChange={e => update("cupsSsh",e.currentTarget.value)}>
+                  <option value="">{t("vm.off")}</option>
+                  <For each={matchingSshProfiles()}>{p =>
+                    <option value={p.id} selected={p.id === current().cupsSsh}>{p.name} · {p.username}@{p.host}</option>
+                  }</For>
+                  <Show when={current().cupsSsh && !matchingSshProfiles().some(p => p.id === current().cupsSsh)}>
+                    <option selected value={current().cupsSsh}>{t("cups.target")}</option>
+                  </Show>
+                </select>
+              </label>
+              <p>{t("cups.help")}</p>
+              <Show when={current().cupsSsh}>
+                <label class="select-label">{t("cups.device")}
+                  <select value={current().macPrinter} onChange={e => update("macPrinter",e.currentTarget.value)}>
+                    <option value="">{t("cups.choose")}</option>
+                    <For each={macPrinters()}>{name =>
+                      <option value={name} selected={name === current().macPrinter}>{name}</option>
+                    }</For>
+                  </select>
+                </label>
+                <button class="secondary small" onClick={refreshPrinters}>{t("cups.refresh")}</button>
+              </Show>
+            </div>
           </Show>
-          <Show when={current().protocol === "rdp" && current().audio}>
+          <Show when={current().protocol === "rdp" && current().rdpTarget !== "windows" && current().audio}>
             <div class="shares">
               <label class="select-label">{t("audio.title")}
                 <select value={current().audioSsh} onChange={event => update("audioSsh",event.currentTarget.value)}>
                   <option value="">{t("vm.off")}</option>
-                  <For each={audioTargets()}>{p =>
+                  <For each={matchingSshProfiles()}>{p =>
                     <option value={p.id} selected={p.id === current().audioSsh}>{p.name} · {p.username}@{p.host}</option>
                   }</For>
-                  <Show when={current().audioSsh && !audioTargets().some(p => p.id === current().audioSsh)}>
+                  <Show when={current().audioSsh && !matchingSshProfiles().some(p => p.id === current().audioSsh)}>
                     <option selected value={current().audioSsh}>{t("audio.target")}</option>
                   </Show>
                 </select>
               </label>
               <p>{t("audio.help")}</p>
-              <Show when={audioTargets().find(p => p.id === current().audioSsh)}>{guest =>
+              <Show when={matchingSshProfiles().find(p => p.id === current().audioSsh)}>{guest =>
                 <div class="actions">
                   <button class="secondary small" onClick={() => setupKey(guest())}>{t("ssh.keySetup")}</button>
                   <button class="secondary small" disabled={audioBusy()} onClick={() => audioStep("test")}>{t("audio.test")}</button>
@@ -999,7 +1060,7 @@ export function App() {
                   update("shareWrite", false);
                 }}>
                   <option value="off">{t("vm.off")}</option>
-                  <Show when={current().protocol === "rdp"}><option value="native" selected={folderMode() === "native"}>{t("shares.native")}</option></Show>
+                  <Show when={nativeDrives()}><option value="native" selected={folderMode() === "native"}>{t("shares.native")}</option></Show>
                   <option value="sshfs">SSHFS</option>
                 </select>
               </label>
