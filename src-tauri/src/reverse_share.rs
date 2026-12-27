@@ -5,8 +5,16 @@ use std::process::Child;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::thread;
 
+pub(super) fn enabled(p: &RemoteProfile) -> bool {
+    !p.share_guest.is_empty() && match p.protocol {
+        Protocol::Vrde | Protocol::Rustdesk => true,
+        Protocol::Rdp | Protocol::Vnc => p.folder_mode == FolderMode::Sshfs,
+        _ => false,
+    }
+}
+
 pub(super) fn validate(p: &RemoteProfile) -> Result<(), String> {
-    if !matches!(p.protocol, Protocol::Vrde | Protocol::Rustdesk) || p.share_guest.is_empty() {
+    if !enabled(p) {
         return Ok(());
     }
     let mut names = std::collections::HashSet::new();
@@ -222,10 +230,7 @@ impl Drop for Guard {
 }
 
 pub(super) fn launch(app: &tauri::AppHandle, p: &RemoteProfile) -> Option<Guard> {
-    if !matches!(p.protocol, Protocol::Vrde | Protocol::Rustdesk)
-        || p.share_guest.is_empty()
-        || p.ssh_folders.is_empty()
-    {
+    if !enabled(p) || p.ssh_folders.is_empty() {
         return None;
     }
     let p = p.clone();
