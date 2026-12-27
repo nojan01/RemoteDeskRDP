@@ -489,6 +489,14 @@ RustDesk, RDP and VNC can now start a VirtualBox VM over SSH before connecting. 
 3. Für automatischen Wechsel ein separates SSH-Profil des Gasts auswählen. Dessen TCP-Port muss vom Mac erreichbar sein und erst nach Entsperrung öffnen. RemoteDeskRDP prüft nur die Erreichbarkeit, ohne Anmeldung. Ein offener Port ist kein Nachweis, dass RustDesk schon bereit ist. Die Wartezeit nach Konsolenende entsprechend einstellen.
 4. Bei bereits offenem Gastport startet RustDesk direkt. Vorzeitiges Schließen im Automatikmodus bricht ab. Ohne Gastprofil startet RustDesk nach regulärem Schließen der Konsole und der Wartezeit. Nach 15 Minuten endet der Konsolenversuch. Die VM läuft bei Abbruch weiter.
 
+### Linux-Audio bei RDP
+
+Im RDP-Profil unter „Arbeitsumgebung“ die Audioübertragung aktivieren. Für die automatische Prüfung ein gespeichertes SSH-Profil mit demselben Host und Benutzernamen auswählen und das RDP-Profil sichern. Die Prüfung benötigt eine vertrauenswürdige SSH-Verbindung mit Schlüssel oder Agent sowie Linux mit PipeWire, pw-cli und timeout. Profilbefehle werden übersprungen.
+
+Beim Verbindungsstart und beim Test wird nur bei fehlendem Ausgang ein virtueller Stereoausgang angelegt. Er bleibt bis zum Ende des PipeWire-Prozesses erhalten. „Testton abspielen“ benötigt pw-play und das freedesktop-Klangpaket. Bei aktiver RDP-Sitzung am Mac prüfen, ob der Ton zu hören ist.
+
+„Dauerhaft einrichten“ legt nach Bestätigung im PipeWire-Konfigurationsverzeichnis des Linux-Benutzers die Datei `pipewire.conf.d/90-remotedesk-fallback.conf` an. Das Modul libpipewire-module-fallback-sink wird beim nächsten PipeWire-Start geladen. Zum Rückgängigmachen die SSH-Prüfung ausschalten und nur diese Datei entfernen. Änderungen greifen beim nächsten PipeWire-Start.
+
 ### Mac-Ordner über SSHFS für RDP und VNC
 
 1. Auf dem Linux-Ziel OpenSSH-Server und SSHFS installieren. Ein SSH-Profil für das Konto der grafischen Sitzung speichern. Der Mac muss den Hostschlüssel kennen und sich per Schlüssel oder Agent anmelden können. Mit `ssh -o BatchMode=yes benutzer@ziel 'sshfs --version'` prüfen.

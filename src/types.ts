@@ -40,6 +40,7 @@ export type RemoteProfile = {
   udpPreferred: boolean;
   clipboard: boolean;
   audio: boolean;
+  audioSsh: string;
   displayMode: DisplayMode;
   width: number;
   height: number;
@@ -117,7 +118,7 @@ export const emptyProfile = (): RemoteProfile => ({
   x11CloseXquartz: false,
   udpPreferred: true,
   clipboard: true,
-  audio: false,
+  audio: false, audioSsh: "",
   displayMode: "window",
   width: 1600,
   height: 1000,

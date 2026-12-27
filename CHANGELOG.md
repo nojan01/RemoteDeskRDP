@@ -2,6 +2,12 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.39 – 2026-12-27
+
+- Linux-Audio über SSH für RDP-Profile. Bei fehlendem PipeWire-Ausgang kann RemoteDeskRDP automatisch einen virtuellen Stereoausgang bereitstellen. Testton und dauerhafte Einrichtung sind optional.
+- Unter „Arbeitsumgebung → Audio weiterleiten“ ein SSH-Profil mit demselben Host und Benutzernamen auswählen. Bestehende Profile bleiben unverändert.
+- Optional Linux audio setup for RDP via SSH. Choose a matching SSH profile under Working environment → Forward audio to create a virtual stereo output when PipeWire has none. Includes a test sound and optional persistent fallback.
+
 ## 0.7.38 – 2026-12-27
 
 - Beim Umbenennen von RDP- und SSHFS-Freigaben bleibt der Cursor im Eingabefeld.

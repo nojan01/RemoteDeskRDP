@@ -17,6 +17,7 @@ mod menubar;
 mod desklet;
 mod vbox;
 mod reverse_share;
+mod linux_audio;
 #[cfg(target_os = "macos")]
 mod cosmic_resize;
 #[cfg(target_os = "macos")]
@@ -165,6 +166,8 @@ struct RemoteProfile {
     udp_preferred: bool,
     clipboard: bool,
     audio: bool,
+    #[serde(default)]
+    audio_ssh: String,
     // Ältere Profile kennen die Anzeigefelder noch nicht.
     #[serde(default)]
     display_mode: DisplayMode,
@@ -2019,6 +2022,7 @@ fn spawn_session(app: &tauri::AppHandle, profile: &RemoteProfile, retry: bool, c
     #[cfg(target_os = "macos")]
     let resize = cosmic_resize::launch(profile, child.id());
     let shares = reverse_share::launch(app, profile);
+    linux_audio::launch(app, profile);
     let vm = profile.started.clone();
     let retry_profile = retry.then(|| profile.clone());
     // Verhindert einen Zombie-Prozess, sobald die Sitzung beendet wird, und
@@ -3378,7 +3382,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![pc::pc_step,reverse_share::stop_rustdesk_shares,rustdesk_update::rustdesk_status, rustdesk_update::open_rustdesk_installer, create_desklet_shortcut, desklet::validate_vm_address, desklet::ping_vm, desklet::open_vm_desklet, list_profiles, save_profile, delete_profile, create_desktop_shortcut, save_password, load_password, forget_password, save_gateway_password, load_gateway_password, forget_gateway_password, connect_profile, start_vnc_session, start_ssh_session, write_ssh_session, resize_ssh_session, stop_ssh_session, close_terminal_session, minimize_terminal_window, take_pending_link, minimize_window, app_version, set_update_menu_label, menubar::get_app_settings, menubar::set_app_settings, menubar::set_tray_labels, menubar::reveal_main_window, active_session_count, restart_application, list_monitors, check_local_network, open_local_network_settings])
+        .invoke_handler(tauri::generate_handler![linux_audio::linux_audio_step,pc::pc_step,reverse_share::stop_rustdesk_shares,rustdesk_update::rustdesk_status, rustdesk_update::open_rustdesk_installer, create_desklet_shortcut, desklet::validate_vm_address, desklet::ping_vm, desklet::open_vm_desklet, list_profiles, save_profile, delete_profile, create_desktop_shortcut, save_password, load_password, forget_password, save_gateway_password, load_gateway_password, forget_gateway_password, connect_profile, start_vnc_session, start_ssh_session, write_ssh_session, resize_ssh_session, stop_ssh_session, close_terminal_session, minimize_terminal_window, take_pending_link, minimize_window, app_version, set_update_menu_label, menubar::get_app_settings, menubar::set_app_settings, menubar::set_tray_labels, menubar::reveal_main_window, active_session_count, restart_application, list_monitors, check_local_network, open_local_network_settings])
         .build(tauri::generate_context!())
         .expect("Fehler beim Start von RemoteDeskRDP");
     app.run(|app, event| {
@@ -3731,6 +3735,7 @@ mod tests {
             udp_preferred: true,
             clipboard: true,
             audio: false,
+            audio_ssh: String::new(),
             display_mode: DisplayMode::Window,
             width: DEFAULT_WIDTH,
             height: DEFAULT_HEIGHT,

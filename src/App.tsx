@@ -70,6 +70,8 @@ function linkFingerprint(profile: RemoteProfile, ssh?: RemoteProfile, targets?: 
   return JSON.stringify([
     profile.id, profile.protocol, profile.host, profile.username,
     ...(["rdp","vnc"].includes(profile.protocol) && profile.pc?.direct ? [profile.pc.mac,profile.pc.broadcast,profile.rdpTcpPort,profile.vncPort] : []),
+    ...(profile.protocol === "rdp" && profile.audio && profile.audioSsh ? [profile.audioSsh,
+      targets?.filter(p => p.id === profile.audioSsh).map(p => [p.host,p.username,p.sshPort])] : []),
     ...(profile.vmSsh ? [profile.vmSsh, profile.vmName, profile.vmWait, profile.vmStop, ssh?.host, ssh?.username, ssh?.sshPort] : []),
     ...(profile.protocol === "rustdesk" ? [profile.rustdeskMode, profile.rustdeskRelay,
       profile.rustdeskApproval, profile.rustdeskConfirm] : []),
@@ -465,6 +467,7 @@ export function App() {
     await listen<{ id: string; message: string }>("share-failed", event => {
       setStatus({key: event.payload.message});
     });
+    await listen<{message: string}>("linux-audio-failed", event => setStatus({key:event.payload.message}));
     await listen("resize-unavailable", () => setStatus({key:"state.resizeUnavailable"}));
     await listen<{ id: string; message: string }>("session-failed", (event) => {
       void revealMainWindow().catch(() => {});
@@ -517,6 +520,21 @@ export function App() {
   };
   const vrde = () => current().protocol === "vrde";
   const graphicalRdp = () => vrde() || current().protocol === "rdp";
+  const audioTargets = () => profiles().filter(p => p.protocol === "ssh" && p.id !== current().vmSsh &&
+    p.host.trim().toLowerCase() === current().host.trim().toLowerCase() &&
+    p.username.trim() && p.username.trim() === current().username.trim());
+  const [audioBusy, setAudioBusy] = createSignal(false);
+  const audioStep = async (action: "test" | "persist") => {
+    const profile = current();
+    if (action === "persist" && !await confirmDialog(t("audio.confirm", {host:profile.host}))) return;
+    setAudioBusy(true);
+    try {
+      await invoke("linux_audio_step", {profile, action});
+      await infoDialog(t(action === "test" ? "audio.played" : "audio.saved"));
+    } catch (error) {
+      await infoDialog(errMsg(error), "error");
+    } finally { setAudioBusy(false); }
+  };
   const desktopShares = () => ["rdp", "vnc"].includes(current().protocol);
   const folderMode = () => current().protocol === "vnc" && current().folderMode === "native" ? "off" : current().folderMode;
   const sshShares = () => !desktopShares() || folderMode() === "sshfs";
@@ -688,6 +706,7 @@ export function App() {
               }
               if (next !== current().protocol) {
                 update("folderMode","off");
+                update("audioSsh","");
                 update("shareGuest","");
                 update("shareWrite",false);
                 update("resizeGuest","");
@@ -948,6 +967,29 @@ export function App() {
 
         <Show when={desktopShares() || vrde() || current().protocol==="rustdesk"}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("session.eyebrow")}</span><h2>{t("session.title")}</h2></div><span class="keychain">{t("session.keychain")}</span></div>
           <Show when={graphicalRdp()}><div class="toggle-grid"><Toggle label={t("session.clipboard")} checked={current().clipboard} onChange={(value) => update("clipboard", value)} /><Toggle label={t("session.audio")} checked={current().audio} onChange={(value) => update("audio", value)} /><Show when={!vrde()}><Toggle label={t("session.printer")} checked={current().printer} onChange={(value) => update("printer", value)} /><Toggle label={t("session.smartcard")} checked={current().smartcard} onChange={(value) => update("smartcard", value)} /><Toggle label={t("session.video")} checked={current().video} onChange={(value) => update("video", value)} /><Toggle label={t("session.microphone")} checked={current().microphone} onChange={(value) => update("microphone", value)} /><Toggle label={t("session.admin")} checked={current().adminSession} onChange={(value) => update("adminSession", value)} /></Show></div>
+          </Show>
+          <Show when={current().protocol === "rdp" && current().audio}>
+            <div class="shares">
+              <label class="select-label">{t("audio.title")}
+                <select value={current().audioSsh} onChange={event => update("audioSsh",event.currentTarget.value)}>
+                  <option value="">{t("vm.off")}</option>
+                  <For each={audioTargets()}>{p =>
+                    <option value={p.id} selected={p.id === current().audioSsh}>{p.name} · {p.username}@{p.host}</option>
+                  }</For>
+                  <Show when={current().audioSsh && !audioTargets().some(p => p.id === current().audioSsh)}>
+                    <option selected value={current().audioSsh}>{t("audio.target")}</option>
+                  </Show>
+                </select>
+              </label>
+              <p>{t("audio.help")}</p>
+              <Show when={audioTargets().find(p => p.id === current().audioSsh)}>{guest =>
+                <div class="actions">
+                  <button class="secondary small" onClick={() => setupKey(guest())}>{t("ssh.keySetup")}</button>
+                  <button class="secondary small" disabled={audioBusy()} onClick={() => audioStep("test")}>{t("audio.test")}</button>
+                  <button class="secondary small" disabled={audioBusy()} onClick={() => audioStep("persist")}>{t("audio.persist")}</button>
+                </div>
+              }</Show>
+            </div>
           </Show>
           <div class="shares">
             <Show when={desktopShares()}>
