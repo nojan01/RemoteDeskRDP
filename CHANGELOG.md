@@ -2,6 +2,13 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.40 – 2026-12-27
+
+- Zielsystem für RDP auswählen. Windows, GNOME Remote Desktop, xRDP und KDE KRdp zeigen passende Geräteoptionen. Bestehende Profile behalten die bisherige Auswahl unter „Sonstige“.
+- Linux-Druckaufträge über SSH und CUPS an einen ausgewählten Mac-Drucker senden. Jeder Auftrag benötigt eine Bestätigung am Mac.
+- Der Linux-Audiotest spielt mit Python 3 einen längeren PCM-Ton.
+- Choose an RDP target system, print from Linux via SSH and CUPS with per-job confirmation on the Mac, and hear a longer PCM test tone with Python 3.
+
 ## 0.7.39 – 2026-12-27
 
 - Linux-Audio über SSH für RDP-Profile. Bei fehlendem PipeWire-Ausgang kann RemoteDeskRDP automatisch einen virtuellen Stereoausgang bereitstellen. Testton und dauerhafte Einrichtung sind optional.

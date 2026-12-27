@@ -49,6 +49,9 @@ export type RemoteProfile = {
   resizeGuest: string; resizeOutput: string; shareGuest: string; shareWrite: boolean; sshFolders: SharedFolder[];
   folderMode: "native" | "off" | "sshfs";
   sharedFolders: SharedFolder[];
+  rdpTarget: "other" | "windows" | "gnome" | "xrdp" | "krdp";
+  cupsSsh: string;
+  macPrinter: string;
   printer: boolean;
   smartcard: boolean;
   video: boolean;
@@ -126,6 +129,7 @@ export const emptyProfile = (): RemoteProfile => ({
   colorDepth: "auto",
   resizeGuest: "", resizeOutput: "", shareGuest: "", shareWrite: false, sshFolders: [],
   folderMode: "native", sharedFolders: [],
+  rdpTarget: "other", cupsSsh: "", macPrinter: "",
   printer: false,
   smartcard: false,
   video: false,

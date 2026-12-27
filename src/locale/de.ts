@@ -281,6 +281,16 @@ export const de: Record<string, string> = {
   "session.title": "Arbeitsumgebung",
   "session.keychain": "⌘ Schlüsselbund",
   "session.clipboard": "Zwischenablage freigeben",
+  "target.label": "Zielsystem",
+  "target.other": "Sonstige / alle RDP-Optionen",
+  "cups.title": "Drucker über SSH und CUPS · SSH-Profil",
+  "cups.device": "Mac-Drucker",
+  "cups.choose": "Drucker auswählen",
+  "cups.refresh": "Druckerliste aktualisieren",
+  "cups.help": "Wähle ein SSH-Profil mit demselben Host und Benutzernamen sowie einen Mac-Drucker. Bei der nächsten Verbindung erscheint unter Linux eine temporäre Warteschlange RemoteDeskMAC_… . Bestätige jeden Auftrag auf dem Mac. Nur für vertrauenswürdige Linux-Rechner mit CUPS, cups-filters, Python 3 und Druckerverwaltungsrechten. Maximal 64 MiB pro PDF.",
+  "cups.error": "Druckerfreigabe fehlgeschlagen. Prüfe SSH-Zugang, CUPS, PDF-Treiber, Druckrechte und Dateigröße.",
+  "cups.target": "Passendes SSH-Profil wählen",
+  "cups.missing": "Mac-Drucker fehlt. Bitte Druckerliste aktualisieren und Drucker auswählen.",
   "audio.title": "Linux-Audio automatisch einrichten · SSH-Profil",
   "audio.help": "Für GNOME Remote Desktop ein SSH-Profil mit demselben Host und Benutzernamen und mit Schlüsselanmeldung auswählen. Beim Verbinden und beim Test wird nur dann ein virtueller Stereoausgang erstellt, wenn PipeWire keinen Ausgang hat. Den Testton bei laufender RDP-Sitzung abspielen.",
   "audio.test": "Testton abspielen",
@@ -373,7 +383,7 @@ export const de: Record<string, string> = {
   "help.limits.body": "<p>RDP überträgt Dateien nicht in einem Rutsch, sondern stückweise auf Anfrage. Daraus ergeben sich mehrere Fristen; wird eine überschritten, bricht der jeweilige Vorgang still ab.</p><ul><li><b>Ablegen in der Sitzung:</b> 3 Sekunden, bis das Gastsystem die angebotene Dateiliste bestätigt. Danach vergehen 150 Millisekunden, bevor das Einfügen ausgelöst wird.</li><li><b>Herausziehen aus der Sitzung:</b> 10 Sekunden, bis das Gastsystem nach dem Kopieren meldet, welche Dateien es hat.</li><li><b>Dateinamen abrufen:</b> 10 Sekunden.</li><li><b>Inhalte herunterladen:</b> 30 Sekunden je Teilstück, insgesamt höchstens 10 Minuten. Eine Größenbegrenzung gibt es nicht.</li></ul><p>Beim Herausziehen gilt zusätzlich eine Grenze, die nicht von einer Uhr kommt: macOS kann einen Ziehvorgang nur beginnen, solange die Maustaste gedrückt ist. Dauert das Herunterladen länger, als Sie halten, unterbleibt der Ziehvorgang – die Dateien liegen dann aber in der Zwischenablage und lassen sich einfügen.</p>",
 
   "help.printer.h": "Drucker freigeben",
-  "help.printer.body": "<p>Der Schalter reicht alle auf dem Mac eingerichteten Drucker an die Sitzung weiter – RemoteDeskRDP übergibt dafür <i>/printer</i> an FreeRDP, das die Warteschlangen über CUPS ausliest. Im Gastsystem erscheinen sie als eigene Drucker; ein Ausdruck von dort landet auf dem Mac.</p><p>Ob das gelingt, entscheidet die Gegenstelle: Sie muss zum gemeldeten Gerät einen Treiber besitzen. Windows bringt dafür in der Regel etwas Passendes mit. Fehlt der Treiber, taucht der Drucker zwar auf, nimmt aber keine Aufträge an. Ändert sich die Druckerliste auf dem Mac, wirkt das erst in einer neu aufgebauten Sitzung.</p>",
+  "help.printer.body": "<p><b>Linux</b> · Wähle ein SSH-Profil mit demselben Host und Benutzernamen sowie einen Mac-Drucker. Bei der nächsten Verbindung erscheint unter Linux eine temporäre Warteschlange RemoteDeskMAC_… . Bestätige jeden Auftrag auf dem Mac. Nur für vertrauenswürdige Linux-Rechner mit CUPS, cups-filters, Python 3 und Druckerverwaltungsrechten. Maximal 64 MiB pro PDF.</p><p><b>Windows / RDP</b></p><p>Der Schalter reicht alle auf dem Mac eingerichteten Drucker an die Sitzung weiter – RemoteDeskRDP übergibt dafür <i>/printer</i> an FreeRDP, das die Warteschlangen über CUPS ausliest. Im Gastsystem erscheinen sie als eigene Drucker; ein Ausdruck von dort landet auf dem Mac.</p><p>Ob das gelingt, entscheidet die Gegenstelle: Sie muss zum gemeldeten Gerät einen Treiber besitzen. Windows bringt dafür in der Regel etwas Passendes mit. Fehlt der Treiber, taucht der Drucker zwar auf, nimmt aber keine Aufträge an. Ändert sich die Druckerliste auf dem Mac, wirkt das erst in einer neu aufgebauten Sitzung.</p>",
 
   "help.smartcard.h": "Smartcard freigeben",
   "help.smartcard.body": "<p>Reicht angeschlossene Kartenleser an die Sitzung weiter – etwa zur Anmeldung per Karte, für digitale Signaturen oder VPN-Zugänge im Gastsystem. macOS bringt den nötigen Unterbau (PCSC) selbst mit; ein zusätzlicher Dienst ist nicht einzurichten.</p>",
@@ -408,7 +418,7 @@ export const de: Record<string, string> = {
     "<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>",
 
   "license.rustdesk.h": "RustDesk 1.5.5 – Lizenz AGPL-3.0",
-  "license.rustdesk.body": "<p>© RustDesk contributors. Optionale, eigenständige, unveränderte Anwendung. Lizenztext im App-Paket unter Resources/resources/licenses/RustDesk-AGPL.txt. Quellcode</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.39/rustdesk-1.5.5-source.tar.gz</p>",
+  "license.rustdesk.body": "<p>© RustDesk contributors. Optionale, eigenständige, unveränderte Anwendung. Lizenztext im App-Paket unter Resources/resources/licenses/RustDesk-AGPL.txt. Quellcode</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.40/rustdesk-1.5.5-source.tar.gz</p>",
   "license.modules.h": "Verwendete Module und deren Lizenzen",
   "license.modules.body":
     "<p>RemoteDeskRDP liefert die folgenden Fremdkomponenten mit. Maßgeblich ist jeweils der vollständige Lizenztext des Projekts.</p>" +

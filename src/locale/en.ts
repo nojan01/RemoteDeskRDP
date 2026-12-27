@@ -280,6 +280,16 @@ export const en: Record<string, string> = {
   "session.title": "Working environment",
   "session.keychain": "⌘ Keychain",
   "session.clipboard": "Share the clipboard",
+  "target.label": "Target system",
+  "target.other": "Other / all RDP options",
+  "cups.title": "Printer via SSH and CUPS · SSH profile",
+  "cups.device": "Mac printer",
+  "cups.choose": "Choose printer",
+  "cups.refresh": "Refresh printers",
+  "cups.help": "Choose an SSH profile with the same host and username and a Mac printer. On the next connection Linux gets a temporary RemoteDeskMAC_… queue. Confirm each job on the Mac. Use only with trusted Linux hosts with CUPS, cups-filters, Python 3 and printer administration rights. Maximum 64 MiB per PDF.",
+  "cups.error": "Printer sharing failed. Check SSH access, CUPS, PDF driver, permissions and file size.",
+  "cups.target": "Choose a matching SSH profile",
+  "cups.missing": "Mac printer missing. Refresh the list and choose a printer.",
   "audio.title": "Automatic Linux audio setup · SSH profile",
   "audio.help": "For GNOME Remote Desktop select an SSH profile with the same host and username and key authentication. Connecting or testing creates a virtual stereo output only if PipeWire has no output. Play the test sound during an active RDP session.",
   "audio.test": "Play test sound",
@@ -372,7 +382,7 @@ export const en: Record<string, string> = {
   "help.limits.body": "<p>RDP does not transfer files in one go but piece by piece on request. Several deadlines follow from that; when one is exceeded, the operation in question aborts silently.</p><ul><li><b>Dropping into the session:</b> 3 seconds until the guest system confirms the offered file list. After that 150 milliseconds pass before the paste is triggered.</li><li><b>Dragging out of the session:</b> 10 seconds until the guest system reports, after the copy, which files it has.</li><li><b>Fetching file names:</b> 10 seconds.</li><li><b>Downloading contents:</b> 30 seconds per chunk, at most 10 minutes in total. There is no size limit.</li></ul><p>When dragging out, one further limit applies that does not come from a clock: macOS can only begin a drag while the mouse button is held down. If the download takes longer than you hold, no drag begins – but the files are then on the clipboard and can be pasted.</p>",
 
   "help.printer.h": "Sharing printers",
-  "help.printer.body": "<p>This switch passes every printer set up on the Mac through to the session – RemoteDeskRDP hands <i>/printer</i> to FreeRDP, which reads the queues via CUPS. In the guest system they appear as printers of their own; anything printed from there comes out on the Mac.</p><p>Whether that succeeds is decided by the other end: it needs a driver for the reported device. Windows usually brings something suitable along. Without a driver the printer does show up but accepts no jobs. If the printer list on the Mac changes, that only takes effect in a newly established session.</p>",
+  "help.printer.body": "<p><b>Linux</b> · Choose an SSH profile with the same host and username and a Mac printer. On the next connection Linux gets a temporary RemoteDeskMAC_… queue. Confirm each job on the Mac. Use only with trusted Linux hosts with CUPS, cups-filters, Python 3 and printer administration rights. Maximum 64 MiB per PDF.</p><p><b>Windows / RDP</b></p><p>This switch passes every printer set up on the Mac through to the session – RemoteDeskRDP hands <i>/printer</i> to FreeRDP, which reads the queues via CUPS. In the guest system they appear as printers of their own; anything printed from there comes out on the Mac.</p><p>Whether that succeeds is decided by the other end: it needs a driver for the reported device. Windows usually brings something suitable along. Without a driver the printer does show up but accepts no jobs. If the printer list on the Mac changes, that only takes effect in a newly established session.</p>",
 
   "help.smartcard.h": "Sharing smart cards",
   "help.smartcard.body": "<p>Passes attached card readers through to the session – for signing in by card, for digital signatures or for VPN access inside the guest system. macOS brings the necessary substructure (PCSC) along itself; no additional service needs to be set up.</p>",
@@ -407,7 +417,7 @@ export const en: Record<string, string> = {
     "<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>",
 
   "license.rustdesk.h": "RustDesk 1.5.5 – License AGPL-3.0",
-  "license.rustdesk.body": "<p>© RustDesk contributors. Optional, separate, unmodified application. License in Resources/resources/licenses/RustDesk-AGPL.txt inside the app. Source</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.39/rustdesk-1.5.5-source.tar.gz</p>",
+  "license.rustdesk.body": "<p>© RustDesk contributors. Optional, separate, unmodified application. License in Resources/resources/licenses/RustDesk-AGPL.txt inside the app. Source</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.40/rustdesk-1.5.5-source.tar.gz</p>",
   "license.modules.h": "Modules used and their licences",
   "license.modules.body":
     "<p>RemoteDeskRDP ships the following third-party components. The full licence text of each project is authoritative.</p>" +

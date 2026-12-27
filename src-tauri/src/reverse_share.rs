@@ -6,11 +6,12 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::thread;
 
 pub(super) fn enabled(p: &RemoteProfile) -> bool {
-    !p.share_guest.is_empty() && match p.protocol {
-        Protocol::Vrde | Protocol::Rustdesk => true,
-        Protocol::Rdp | Protocol::Vnc => p.folder_mode == FolderMode::Sshfs,
-        _ => false,
-    }
+    !p.share_guest.is_empty()
+        && match p.protocol {
+            Protocol::Vrde | Protocol::Rustdesk => true,
+            Protocol::Rdp | Protocol::Vnc => p.folder_mode == FolderMode::Sshfs,
+            _ => false,
+        }
 }
 
 pub(super) fn validate(p: &RemoteProfile) -> Result<(), String> {
@@ -137,7 +138,7 @@ fn pair(g: &RemoteProfile, f: &SharedFolder, write: bool) -> std::io::Result<(Pr
     Ok((local, remote))
 }
 
-fn cancelled(rx: &Receiver<()>, ms: u64) -> bool {
+pub(super) fn cancelled(rx: &Receiver<()>, ms: u64) -> bool {
     !matches!(
         rx.recv_timeout(Duration::from_millis(ms)),
         Err(std::sync::mpsc::RecvTimeoutError::Timeout)
@@ -233,6 +234,14 @@ pub(super) fn launch(app: &tauri::AppHandle, p: &RemoteProfile) -> Option<Guard>
     if !enabled(p) || p.ssh_folders.is_empty() {
         return None;
     }
+    worker(app, p, false)
+}
+
+pub(super) fn launch_printer(app: &tauri::AppHandle, p: &RemoteProfile) -> Option<Guard> {
+    cups::enabled(p).then(|| worker(app, p, true)).flatten()
+}
+
+fn worker(app: &tauri::AppHandle, p: &RemoteProfile, printer: bool) -> Option<Guard> {
     let p = p.clone();
     let app = app.clone();
     let (tx, rx) = channel();
@@ -241,7 +250,9 @@ pub(super) fn launch(app: &tauri::AppHandle, p: &RemoteProfile) -> Option<Guard>
         return None;
     }
     static SEQ: AtomicU64 = AtomicU64::new(0);
-    let id = if p.protocol == Protocol::Rustdesk {
+    let id = if printer {
+        format!("cups:{}", SEQ.fetch_add(1, Ordering::Relaxed))
+    } else if p.protocol == Protocol::Rustdesk {
         let prefix = format!("rustdesk:{}:", p.id);
         if workers.iter().any(|(k, _)| k.starts_with(&prefix)) {
             return None;
@@ -252,7 +263,11 @@ pub(super) fn launch(app: &tauri::AppHandle, p: &RemoteProfile) -> Option<Guard>
     };
     let task = thread::spawn(move || {
         #[cfg(unix)]
-        if let Err(message) = serve(&p, &rx) {
+        if let Err(message) = if printer {
+            cups::serve(&app, &p, &rx)
+        } else {
+            serve(&p, &rx)
+        } {
             if !cancelled(&rx, 0) {
                 let _ = app.emit_to("main", "share-failed", SessionFailed { id: p.id, message });
             }

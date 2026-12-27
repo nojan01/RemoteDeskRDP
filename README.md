@@ -489,11 +489,19 @@ RustDesk, RDP and VNC can now start a VirtualBox VM over SSH before connecting. 
 3. Für automatischen Wechsel ein separates SSH-Profil des Gasts auswählen. Dessen TCP-Port muss vom Mac erreichbar sein und erst nach Entsperrung öffnen. RemoteDeskRDP prüft nur die Erreichbarkeit, ohne Anmeldung. Ein offener Port ist kein Nachweis, dass RustDesk schon bereit ist. Die Wartezeit nach Konsolenende entsprechend einstellen.
 4. Bei bereits offenem Gastport startet RustDesk direkt. Vorzeitiges Schließen im Automatikmodus bricht ab. Ohne Gastprofil startet RustDesk nach regulärem Schließen der Konsole und der Wartezeit. Nach 15 Minuten endet der Konsolenversuch. Die VM läuft bei Abbruch weiter.
 
+### RDP-Zielsystem und Linux-Druckerfreigabe
+
+Im RDP-Profil das Zielsystem auswählen. „Sonstige“ erhält die bisherigen FreeRDP-Optionen. Bei Linux unter „Arbeitsumgebung“ ein SSH-Profil mit identischem Host und Benutzernamen sowie einen Mac-Drucker wählen. Profil sichern und neu verbinden. Die Anmeldung benötigt einen bekannten Hostschlüssel und einen SSH-Schlüssel oder Agenten.
+
+Auf Debian 13 werden Python 3, CUPS, der generische PDF-Treiber unter `/usr/share/ppd/cupsfilters/Generic-PDF_Printer-PDF.ppd` und Rechte für `lpadmin` benötigt. Andere Distributionen können abweichende Treiberpfade verwenden. Die temporäre Warteschlange `RemoteDeskMAC_…` nimmt Aufträge für das Linux-Konto entgegen. Der lokale Socket auf dem Linux-Rechner ist nur an Loopback gebunden. Auch andere lokale Prozesse können Daten dorthin schicken. Nur vertrauenswürdige Systeme verwenden und ausschließlich selbst ausgelöste Aufträge bestätigen.
+
+PDF-Aufträge bis 64 MiB gelangen über SSH zum Mac. Die Bestätigung erfolgt pro Auftrag. Debian kann den Auftrag bereits vor der Bestätigung als abgeschlossen anzeigen. Beim Trennen wird die Warteschlange gelöscht. Nach einem harten Abbruch gegebenenfalls eine verwaiste Warteschlange in den Linux-Druckereinstellungen entfernen.
+
 ### Linux-Audio bei RDP
 
 Im RDP-Profil unter „Arbeitsumgebung“ die Audioübertragung aktivieren. Für die automatische Prüfung ein gespeichertes SSH-Profil mit demselben Host und Benutzernamen auswählen und das RDP-Profil sichern. Die Prüfung benötigt eine vertrauenswürdige SSH-Verbindung mit Schlüssel oder Agent sowie Linux mit PipeWire, pw-cli und timeout. Profilbefehle werden übersprungen.
 
-Beim Verbindungsstart und beim Test wird nur bei fehlendem Ausgang ein virtueller Stereoausgang angelegt. Er bleibt bis zum Ende des PipeWire-Prozesses erhalten. „Testton abspielen“ benötigt pw-play und das freedesktop-Klangpaket. Bei aktiver RDP-Sitzung am Mac prüfen, ob der Ton zu hören ist.
+Beim Verbindungsstart und beim Test wird nur bei fehlendem Ausgang ein virtueller Stereoausgang angelegt. Er bleibt bis zum Ende des PipeWire-Prozesses erhalten. „Testton abspielen“ verwendet pw-play und Python 3 für einen 2,5 Sekunden langen PCM-Ton. Ohne Python 3 wird das freedesktop-Klangpaket verwendet. Bei aktiver RDP-Sitzung am Mac prüfen, ob der Ton zu hören ist.
 
 „Dauerhaft einrichten“ legt nach Bestätigung im PipeWire-Konfigurationsverzeichnis des Linux-Benutzers die Datei `pipewire.conf.d/90-remotedesk-fallback.conf` an. Das Modul libpipewire-module-fallback-sink wird beim nächsten PipeWire-Start geladen. Zum Rückgängigmachen die SSH-Prüfung ausschalten und nur diese Datei entfernen. Änderungen greifen beim nächsten PipeWire-Start.
 
