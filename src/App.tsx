@@ -287,6 +287,14 @@ export function App() {
     await child.once("tauri://error", (event) => setStatus({ key: "state.connectFailed", error: String(event.payload) }));
   };
 
+  const [keyTarget, setKeyTarget] = createSignal<RemoteProfile>();
+  const [keyOS, setKeyOS] = createSignal<"unix" | "windows">("unix");
+  const [keyRunning, setKeyRunning] = createSignal(false);
+  const setupKey = (profile: RemoteProfile) => {
+    setKeyOS("unix");
+    setKeyRunning(false);
+    setKeyTarget({ ...profile, id: crypto.randomUUID(), x11Forwarding: false, sshCommand: "", x11Command: "" });
+  };
   const [bootState, setBootState] = createSignal("");
   const [bootTarget, setBootTarget] = createSignal("");
   let answer: ((value: string | null) => void) | undefined;
@@ -827,6 +835,7 @@ export function App() {
         <section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("transport.eyebrow")}</span><h2>{t("transport.title")}</h2></div><span class="secure-note">{t("transport.fallback")}</span></div>
           <Show when={current().protocol === "rdp"} fallback={<Show when={current().protocol === "vnc"} fallback={<><div class="port-row"><Port profileId={current().id} label={t("terminal.port")} value={current().sshPort} onChange={(value) => update("sshPort", value)} /><label class="port"><span>{t("ssh.terminal")}</span><select value={current().sshTerminal} onChange={(event) => update("sshTerminal", event.currentTarget.value)}><option value="xterm-256color">{t("ssh.terminal.xterm256")}</option><option value="xterm">{t("ssh.terminal.xterm")}</option><option value="screen-256color">{t("ssh.terminal.screen")}</option><option value="tmux-256color">{t("ssh.terminal.tmux")}</option><option value="vt100">{t("ssh.terminal.vt100")}</option><option value="linux">{t("ssh.terminal.linux")}</option></select></label></div><p>{current().protocol === "sftp" ? t("sftp.note") : current().protocol === "mosh" ? t("mosh.note") : t("ssh.terminalNote")}</p></>}><div class="port-row"><Port profileId={current().id} label="VNC" value={current().vncPort} onChange={(value) => update("vncPort", value)} /></div><p>{t("vnc.note")}</p></Show>}><div class="port-row"><Port profileId={current().id} label="RDP TCP" value={current().rdpTcpPort} onChange={(value) => update("rdpTcpPort", value)} /><Port profileId={current().id} label="RDP UDP" value={current().rdpUdpPort} onChange={(value) => update("rdpUdpPort", value)} /><Toggle label={t("transport.udpPreferred")} checked={current().udpPreferred} onChange={(value) => update("udpPreferred", value)} /><Toggle label={t("transport.autoReconnect")} checked={current().autoReconnect} onChange={(value) => update("autoReconnect", value)} /></div><p>{t("transport.note")}</p></Show>
           <Show when={current().protocol === "ssh"}>
+            <button type="button" class="secondary" disabled={!current().host.trim()} onClick={() => setupKey(current())}>{t("ssh.keySetup")}</button>
             <div class="x11-settings">
               <Toggle label={t("ssh.x11.enable")} checked={current().x11Forwarding} onChange={(value) => update("x11Forwarding", value)} />
               <Show when={!current().x11Forwarding}>
@@ -972,6 +981,9 @@ export function App() {
             <Show when={current().shareGuest}>
               <Show when={!desktopShares()}><p>{t(vrde() ? "shares.help" : "pc.shareHelp")}</p></Show>
               <Show when={current().protocol === "rustdesk"}><button class="secondary small" onClick={async()=>{try{await invoke("stop_rustdesk_shares",{profileId:current().id});setStatus({key:"pc.stopped"});}catch(error){setStatus({key:"state.connectFailed",error});}}}>{t("pc.stop")}</button></Show>
+              <Show when={profiles().find(p => p.protocol === "ssh" && p.id === current().shareGuest)}>{guest =>
+                <button type="button" class="secondary" onClick={() => setupKey(guest())}>{t("ssh.keySetup")}</button>
+              }</Show>
               <Toggle label={t("shares.write")} checked={current().shareWrite} onChange={v => update("shareWrite",v)} />
             </Show>
             </Show>
@@ -994,6 +1006,26 @@ export function App() {
       <Show when={!vncSession() && !isVncWindow && !isTerminalWindow}><footer class="actionbar"><button type="button" class="danger-quiet" disabled={!selectedId()} onClick={remove}>{t("action.deleteProfile")}</button><div class="actions"><button type="button" class="secondary" disabled={!selectedId()} onClick={addShortcut}>{t("action.desktopShortcut")}</button><button type="button" class="secondary" onClick={save}>{t("action.saveProfile")}</button><button type="button" class="connect" onClick={connect}>{t("action.connect")} <span>→</span></button></div></footer></Show>
     </section>
 
+    <Show when={keyTarget()}>{target =>
+      <div class="help-sheet"><section class="help-panel" role="dialog" aria-modal="true" aria-label={t("ssh.keySetup")}>
+        <header><h2>{t("ssh.keySetup")}</h2><button onClick={() => setKeyTarget(undefined)}>{t("help.close")}</button></header>
+        <div class="help-content">
+          <h3>{target().username || t("ssh.localUser")}@{target().host} · {target().sshPort}</h3>
+          <p>{t("ssh.keyInfo")}</p>
+          <p>{t("ssh.keyVerify")}</p>
+          <Show when={!keyRunning()} fallback={<div class="ssh-frame" style={{height:"min(320px, 42vh)"}}><SshTerminal profile={target()} keySetup={keyOS()} /></div>}>
+            <label class="select-label">{t("ssh.targetOS")}
+              <select value={keyOS()} onChange={e => setKeyOS(e.currentTarget.value === "windows" ? "windows" : "unix")}>
+                <option value="unix">Linux / macOS / BSD</option>
+                <option value="windows">Windows OpenSSH</option>
+              </select>
+            </label>
+            <Show when={keyOS() === "windows"}><p>{t("ssh.keyWindows")}</p></Show>
+            <button class="secondary" onClick={() => setKeyRunning(true)}>{t("ssh.keyStart")}</button>
+          </Show>
+        </div>
+      </section></div>
+    }</Show>
     <Show when={helpOpen()}>
       <div class="help-sheet">
         <div class="help-panel">

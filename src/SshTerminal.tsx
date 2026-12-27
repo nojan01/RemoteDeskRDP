@@ -7,7 +7,7 @@ import { errMsg, t } from "./i18n";
 import type { RemoteProfile } from "./types";
 import "@xterm/xterm/css/xterm.css";
 
-export function SshTerminal(props: { profile: RemoteProfile }) {
+export function SshTerminal(props: { profile: RemoteProfile; keySetup?: "unix" | "windows" }) {
   let host!: HTMLDivElement;
   let alive = true;
   let terminal: Terminal | undefined;
@@ -39,6 +39,11 @@ export function SshTerminal(props: { profile: RemoteProfile }) {
     });
     unlistenEnded = await listen<{ profileId: string; success: boolean }>("ssh-ended", (event) => {
       if (event.payload.profileId !== props.profile.id) return;
+      if (props.keySetup) {
+        ended = true;
+        instance.writeln(`\r\n${t(event.payload.success ? "ssh.keyDone" : "ssh.keyFailed")}`);
+        return;
+      }
       const isFinishedX11App = props.profile.protocol === "ssh"
         && props.profile.x11Forwarding
         && Boolean(props.profile.x11Command.trim());
@@ -53,12 +58,12 @@ export function SshTerminal(props: { profile: RemoteProfile }) {
       }
     });
     if (!alive) { unlistenData(); unlistenEnded(); instance.dispose(); return; }
-    const started = await startSshSession(props.profile, instance.cols, instance.rows)
+    const started = await startSshSession(props.profile, instance.cols, instance.rows, props.keySetup)
       .then(() => true)
       .catch((error) => { instance.writeln(`\r\n${t("terminal.error")}: ${errMsg(error)}`); return false; });
     if (!alive) { void stopSshSession(props.profile.id).catch(() => undefined); return; }
     if (!started) return;
-    if (props.profile.protocol === "ssh" && props.profile.x11Forwarding && props.profile.x11Command.trim()) {
+    if (!props.keySetup && props.profile.protocol === "ssh" && props.profile.x11Forwarding && props.profile.x11Command.trim()) {
       // Der Prozess läuft, bevor das entfernte Programm sein X11-Fenster
       // zeichnet. Ein kurzer Aufschub lässt XQuartz dessen Fenster nach vorn
       // bringen; die Konsole bleibt als Dock-Symbol für Meldungen erreichbar.
@@ -66,6 +71,7 @@ export function SshTerminal(props: { profile: RemoteProfile }) {
         if (alive) void minimizeTerminalWindow().catch(() => undefined);
       }, 600);
     }
+    if (props.keySetup) instance.focus();
     input = instance.onData((data) => void writeSshSession(props.profile.id, Array.from(new TextEncoder().encode(data))).catch((error) => {
       // Nach Sitzungsende ist jeder Tastendruck ein erwarteter Fehler; nur
       // einen unerwarteten Schreibfehler einmalig anzeigen.

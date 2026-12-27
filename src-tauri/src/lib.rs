@@ -2638,17 +2638,24 @@ fn ssh_command(profile: &RemoteProfile) -> CommandBuilder {
 
 /// Asynchron mit Blockier-Thread, weil das Warten auf XQuartz bis zu fünf
 /// Sekunden dauern kann und sonst den Hauptthread anhielte.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum KeySetup { Unix, Windows }
+
 #[tauri::command]
-async fn start_ssh_session(app: tauri::AppHandle, window: tauri::WebviewWindow, profile: RemoteProfile, columns: u16, rows: u16) -> Result<(), String> {
+async fn start_ssh_session(app: tauri::AppHandle, window: tauri::WebviewWindow, profile: RemoteProfile, columns: u16, rows: u16, key_setup: Option<KeySetup>) -> Result<(), String> {
     let label = window.label().to_string();
-    tauri::async_runtime::spawn_blocking(move || start_ssh_session_blocking(&app, label, profile, columns, rows))
+    tauri::async_runtime::spawn_blocking(move || start_ssh_session_blocking(&app, label, profile, columns, rows, key_setup))
         .await
         .map_err(|error| err1("err.sshStart", error))?
 }
 
-fn start_ssh_session_blocking(app: &tauri::AppHandle, label: String, profile: RemoteProfile, columns: u16, rows: u16) -> Result<(), String> {
+fn start_ssh_session_blocking(app: &tauri::AppHandle, label: String, profile: RemoteProfile, columns: u16, rows: u16, key_setup: Option<KeySetup>) -> Result<(), String> {
     if !matches!(profile.protocol, Protocol::Ssh | Protocol::Sftp | Protocol::Mosh) { return Err("err.terminalProfileRequired".into()); }
     validate_profile(&profile)?;
+    if key_setup.is_some() && (profile.protocol != Protocol::Ssh || label != "main") {
+        return Err("err.terminalProfileRequired".into());
+    }
     let ssh_sessions = app.state::<SshSessions>();
     {
         let mut sessions = ssh_sessions.lock();
@@ -2660,12 +2667,22 @@ fn start_ssh_session_blocking(app: &tauri::AppHandle, label: String, profile: Re
     let mut reservation = SshReservation { sessions: &ssh_sessions, profile_id: profile.id.clone(), armed: true };
     let pty = native_pty_system();
     let pair = pty.openpty(PtySize { rows: rows.max(1), cols: columns.max(1), pixel_width: 0, pixel_height: 0 }).map_err(|e| err1("err.sshStart", e))?;
-    let x11_display = if profile.protocol == Protocol::Ssh && profile.x11_forwarding {
+    let x11_display = if key_setup.is_none() && profile.protocol == Protocol::Ssh && profile.x11_forwarding {
         Some(xquartz_display()?)
     } else {
         None
     };
     let mut command = match profile.protocol {
+        Protocol::Ssh if key_setup.is_some() => {
+            let mut cmd = CommandBuilder::new("/bin/sh");
+            cmd.arg("-c");
+            cmd.arg(include_str!("setup-key.sh"));
+            cmd.arg("setup-key");
+            cmd.arg(ssh_target(&profile));
+            cmd.arg(profile.ssh_port.to_string());
+            cmd.arg(if matches!(key_setup, Some(KeySetup::Windows)) { "windows" } else { "unix" });
+            cmd
+        }
         Protocol::Ssh => ssh_command(&profile),
         Protocol::Sftp => {
             let mut command = CommandBuilder::new("/usr/bin/sftp");
@@ -2703,7 +2720,7 @@ fn start_ssh_session_blocking(app: &tauri::AppHandle, label: String, profile: Re
     let mut reader = pair.master.try_clone_reader().map_err(|e| err1("err.sshStart", e))?;
     let session_id = SSH_SESSION_SEQUENCE.fetch_add(1, Ordering::Relaxed);
     let killer = child.clone_killer();
-    let uses_x11 = profile.protocol == Protocol::Ssh && profile.x11_forwarding;
+    let uses_x11 = key_setup.is_none() && profile.protocol == Protocol::Ssh && profile.x11_forwarding;
     let close_xquartz_on_exit = uses_x11 && profile.x11_close_xquartz;
     ssh_sessions.lock().insert(profile.id.clone(), Some(SshSession { id: session_id, writer: Arc::new(Mutex::new(writer)), master: pair.master, killer, uses_x11 }));
     reservation.armed = false;
