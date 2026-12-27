@@ -63,6 +63,15 @@ fn err1(code: &str, argument: impl std::fmt::Display) -> String {
 const DEFAULT_WIDTH: u16 = 1600;
 const DEFAULT_HEIGHT: u16 = 1000;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum FolderMode {
+    #[default]
+    Native,
+    Off,
+    Sshfs,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RemoteProfile {
@@ -169,6 +178,8 @@ struct RemoteProfile {
     color_depth: ColorDepth,
     #[serde(default)]
     shared_folders: Vec<SharedFolder>,
+    #[serde(default)]
+    folder_mode: FolderMode,
     #[serde(default)]
     resize_guest: String,
     #[serde(default)]
@@ -488,8 +499,10 @@ fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
     }
     ensure_single_line(&profile.username)?;
     ensure_single_line(&profile.domain)?;
-    for folder in &profile.shared_folders {
-        validate_shared_folder(folder)?;
+    if profile.protocol == Protocol::Rdp && profile.folder_mode == FolderMode::Native {
+        for folder in &profile.shared_folders {
+            validate_shared_folder(folder)?;
+        }
     }
     // u16 stellt sicher, dass ein gesetzter Port im zulässigen Bereich liegt.
     if matches!(profile.protocol, Protocol::Rdp | Protocol::Vrde) && (profile.rdp_tcp_port == 0 || profile.rdp_udp_port == 0) {
@@ -1305,7 +1318,7 @@ fn rdp_arguments(profile: &RemoteProfile, backend: Backend) -> Result<Vec<String
     if profile.video {
         arguments.push("/video".into());
     }
-    if profile.protocol == Protocol::Rdp { arguments.extend(drive_arguments(profile)?); }
+    if profile.protocol == Protocol::Rdp && profile.folder_mode == FolderMode::Native { arguments.extend(drive_arguments(profile)?); }
     arguments.extend(gateway_arguments(profile)?);
     // Ohne diesen Schalter gibt FreeRDP bei einem kurzen Aussetzer sofort auf.
     // Wirksam wird er nur, wenn der Server beim Anmelden ein
@@ -1847,11 +1860,16 @@ async fn start_vnc_session(app: tauri::AppHandle, profile: RemoteProfile) -> Res
             });
             let Ok(Ok(websocket)) = tokio::time::timeout(remaining.min(Duration::from_secs(5)), handshake).await else { continue; };
             if let Ok(remote) = tokio::net::TcpStream::connect(&target).await {
+                let shares = reverse_share::launch(&handle, &profile);
                 let (mut sink, mut stream) = websocket.split();
                 let (mut remote_read, mut remote_write) = remote.into_split();
                 let web_to_rfb = async { while let Some(message) = stream.next().await { match message { Ok(tokio_tungstenite::tungstenite::Message::Binary(data)) => { if tokio::io::AsyncWriteExt::write_all(&mut remote_write, &data).await.is_err() { break; } }, Ok(tokio_tungstenite::tungstenite::Message::Close(_)) | Err(_) => break, _ => {} } } };
                 let rfb_to_web = async { let mut buffer = [0u8; 64 * 1024]; loop { let read = match tokio::io::AsyncReadExt::read(&mut remote_read, &mut buffer).await { Ok(0) | Err(_) => break, Ok(read) => read }; if sink.send(tokio_tungstenite::tungstenite::Message::Binary(buffer[..read].to_vec().into())).await.is_err() { break; } } };
                 tokio::select! { _ = web_to_rfb => {}, _ = rfb_to_web => {} }
+                if let Some(guard) = shares {
+                    // Stopping SSH workers joins threads and may block.
+                    let _ = tauri::async_runtime::spawn_blocking(move || drop(guard)).await;
+                }
                 vbox::finish(&handle, profile.started.clone());
             }
             // Bewusst genau eine Verbindung je Token: Ein erneutes Verbinden
@@ -3701,7 +3719,7 @@ mod tests {
             height: DEFAULT_HEIGHT,
             resize_behavior: ResizeBehavior::Dynamic,
             color_depth: ColorDepth::Auto,
-            shared_folders: Vec::new(), resize_guest: String::new(), resize_output: String::new(), share_guest: String::new(), share_write: false, ssh_folders: Vec::new(),
+            folder_mode: FolderMode::Native, shared_folders: Vec::new(), resize_guest: String::new(), resize_output: String::new(), share_guest: String::new(), share_write: false, ssh_folders: Vec::new(),
             printer: false,
             smartcard: false,
             video: false,
@@ -3846,6 +3864,32 @@ mod tests {
         assert_eq!(validate_profile(&profile).unwrap_err(), "err.hostColon");
         profile.host = "2001:db8::1".into();
         assert!(validate_profile(&profile).is_ok());
+    }
+
+    #[test]
+    fn desktop_folder_modes_are_exclusive_and_legacy_profiles_keep_drives() {
+        let mut json = serde_json::to_value(profile()).unwrap();
+        json.as_object_mut().unwrap().remove("folderMode");
+        let mut p: RemoteProfile = serde_json::from_value(json).unwrap();
+        p.shared_folders.push(SharedFolder { name: "RDP".into(), path: "/tmp".into() });
+        p.share_guest = "debian".into();
+        p.ssh_folders.push(SharedFolder { name: "Mac".into(), path: "/tmp/data".into() });
+        let drives = |p: &RemoteProfile| rdp_arguments(p, Backend::Sdl).unwrap().iter().any(|a| a.starts_with("/drive:"));
+        assert!(drives(&p));
+        assert!(!reverse_share::enabled(&p));
+        for protocol in [Protocol::Rdp, Protocol::Vnc] {
+            p.protocol = protocol;
+            p.folder_mode = FolderMode::Off;
+            assert!(!reverse_share::enabled(&p));
+            if p.protocol == Protocol::Rdp { assert!(!drives(&p)); }
+            p.folder_mode = FolderMode::Sshfs;
+            assert!(reverse_share::enabled(&p));
+            if p.protocol == Protocol::Rdp { assert!(!drives(&p)); }
+            assert!(validate_profile(&p).is_ok());
+            p.ssh_folders[0].name = "..".into();
+            assert!(validate_profile(&p).is_err());
+            p.ssh_folders[0].name = "Mac".into();
+        }
     }
 
     #[test]

@@ -489,6 +489,14 @@ RustDesk, RDP and VNC can now start a VirtualBox VM over SSH before connecting. 
 3. Für automatischen Wechsel ein separates SSH-Profil des Gasts auswählen. Dessen TCP-Port muss vom Mac erreichbar sein und erst nach Entsperrung öffnen. RemoteDeskRDP prüft nur die Erreichbarkeit, ohne Anmeldung. Ein offener Port ist kein Nachweis, dass RustDesk schon bereit ist. Die Wartezeit nach Konsolenende entsprechend einstellen.
 4. Bei bereits offenem Gastport startet RustDesk direkt. Vorzeitiges Schließen im Automatikmodus bricht ab. Ohne Gastprofil startet RustDesk nach regulärem Schließen der Konsole und der Wartezeit. Nach 15 Minuten endet der Konsolenversuch. Die VM läuft bei Abbruch weiter.
 
+### Mac-Ordner über SSHFS für RDP und VNC
+
+1. Auf dem Linux-Ziel OpenSSH-Server und SSHFS installieren. Ein SSH-Profil für das Konto der grafischen Sitzung speichern. Der Mac muss den Hostschlüssel kennen und sich per Schlüssel oder Agent anmelden können. Mit `ssh -o BatchMode=yes benutzer@ziel 'sshfs --version'` prüfen.
+2. Im RDP- oder VNC-Profil unter **Arbeitsumgebung → Ordnerfreigabe → SSHFS** das SSH-Profil auswählen, Mac-Ordner hinzufügen und das Profil sichern. Das ausgewählte SSH-Ziel erhält Zugriff. Schreibzugriff erlaubt auch das Löschen der Originaldateien.
+3. Neu verbinden und unter Linux `~/RemoteDeskRDP/` öffnen. Die Freigaben sind zunächst schreibgeschützt und werden beim Sitzungsende getrennt.
+
+„Aus“ deaktiviert die Freigabe. Bei RDP bleiben native Laufwerke und SSHFS-Ordner getrennt gespeichert. Nur die ausgewählte Variante ist aktiv.
+
 ### VirtualBox-Konsole (VRDE)
 
 Bei einem vorhandenen RDP-Konsolenprofil den Verbindungstyp auf „VirtualBox-Konsole (VRDE)“ ändern und speichern. Die Profilkennung und damit der Bezug zum Schlüsselbund bleiben erhalten. Server und Port bezeichnen die VRDE-Schnittstelle des Hosts. 5001 ist ein editierbarer Vorschlag. Für den optionalen Start ein gespeichertes SSH-Profil des Hosts, die VM-UUID und die Wartezeit auswählen. Die Konsole bleibt während der Entschlüsselung, Anmeldung und Desktoparbeit geöffnet.

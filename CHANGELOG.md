@@ -2,6 +2,12 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.37 – 2026-12-27
+
+- RDP und VNC können Mac-Ordner per SSHFS unter `~/RemoteDeskRDP/` auf Linux bereitstellen. Unter „Arbeitsumgebung → Ordnerfreigabe“ SSHFS und das passende SSH-Profil auswählen. Erforderlich sind SSHFS auf Linux und eine SSH-Schlüsselanmeldung.
+- Die Freigabe endet mit der Sitzung. Schreibzugriff lässt sich ausdrücklich aktivieren. Vorhandene RDP-Laufwerke bleiben separat gespeichert.
+- RDP and VNC now support SSHFS folder sharing with Linux. Select Working environment → Folder sharing → SSHFS. Shares are read-only by default and disconnect when the session ends.
+
 ## 0.7.36 – 2026-12-24
 
 - RustDesk-Desktopprofile können die Wayland-Auflösung über SSH an die Fenstergröße anpassen. Die App wählt den nächsten verfügbaren Modus und versucht beim Beenden des gestarteten RustDesk-Prozesses, die ursprüngliche Auflösung wiederherzustellen.

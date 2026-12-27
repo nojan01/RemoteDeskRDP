@@ -1,6 +1,6 @@
 [package]
 name = "remotedeskrdp"
-version = "0.7.36"
+version = "0.7.37"
 description = "Standalone Remote Desktop client for macOS"
 authors = ["Norbert Jander"]
 license = "MIT"

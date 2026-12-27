@@ -76,7 +76,8 @@ function linkFingerprint(profile: RemoteProfile, ssh?: RemoteProfile, targets?: 
     ...(["vrde","rustdesk"].includes(profile.protocol) && profile.resizeGuest ? [profile.resizeGuest, profile.resizeBehavior, ...(profile.protocol === "rustdesk" ? [profile.resizeOutput] : []),
       targets?.filter(p => p.id === profile.resizeGuest).map(p => [p.host,p.username,p.sshPort])] : []),
     ...(profile.vmConsole ? [profile.vmConsole, profile.vmGuest, targets?.filter(p => p.id === profile.vmConsole || p.id === profile.vmGuest).map(p => [p.id, p.protocol, p.host, p.username, p.rdpTcpPort, p.sshPort, p.gatewayEnabled, p.gatewayHost, p.gatewayPort])] : []),
-    ...(["vrde","rustdesk"].includes(profile.protocol) && profile.shareGuest ? [profile.shareGuest, profile.shareWrite, profile.sshFolders,
+    ...(profile.protocol === "rdp" && profile.folderMode === "native" && profile.sharedFolders.length ? [profile.sharedFolders] : []),
+    ...((["vrde","rustdesk"].includes(profile.protocol) || profile.folderMode === "sshfs") && profile.shareGuest ? [profile.shareGuest, profile.shareWrite, profile.sshFolders,
       targets?.filter(p => p.id === profile.shareGuest).map(p => [p.host,p.username,p.sshPort])] : []),
     ...(profile.protocol === "rustdesk" && profile.pc?.system ? [profile.pc,
       targets?.filter(p => p.id === profile.pc.system || p.id === profile.pc.unlock).map(p => [p.id,p.host,p.username,p.sshPort])] : []),
@@ -508,7 +509,9 @@ export function App() {
   };
   const vrde = () => current().protocol === "vrde";
   const graphicalRdp = () => vrde() || current().protocol === "rdp";
-  const sshShares = () => vrde() || current().protocol === "rustdesk";
+  const desktopShares = () => ["rdp", "vnc"].includes(current().protocol);
+  const folderMode = () => current().protocol === "vnc" && current().folderMode === "native" ? "off" : current().folderMode;
+  const sshShares = () => !desktopShares() || folderMode() === "sshfs";
   const config = () => current().pc ?? {system:"",unlock:"",mac:"",broadcast:"",delay:0};
   const changePc = (patch: Partial<RemoteProfile["pc"]>) => update("pc",{...config(),...patch});
   const activeFolders = () => sshShares() ? current().sshFolders : current().sharedFolders;
@@ -675,11 +678,10 @@ export function App() {
                 update("host", "");
                 setGatewayPassword("");
               }
-              if (next !== current().protocol && (next === "rustdesk" || next === "vrde")) {
+              if (next !== current().protocol) {
+                update("folderMode","off");
                 update("shareGuest","");
                 update("shareWrite",false);
-              }
-              if (next !== current().protocol) {
                 update("resizeGuest","");
                 update("resizeOutput","");
                 update("pc",emptyProfile().pc);
@@ -935,12 +937,25 @@ export function App() {
           <p>{t("locale.note")}</p>
         </section></Show>
 
-        <Show when={graphicalRdp() || current().protocol==="rustdesk"}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("session.eyebrow")}</span><h2>{t("session.title")}</h2></div><span class="keychain">{t("session.keychain")}</span></div>
+        <Show when={desktopShares() || vrde() || current().protocol==="rustdesk"}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("session.eyebrow")}</span><h2>{t("session.title")}</h2></div><span class="keychain">{t("session.keychain")}</span></div>
           <Show when={graphicalRdp()}><div class="toggle-grid"><Toggle label={t("session.clipboard")} checked={current().clipboard} onChange={(value) => update("clipboard", value)} /><Toggle label={t("session.audio")} checked={current().audio} onChange={(value) => update("audio", value)} /><Show when={!vrde()}><Toggle label={t("session.printer")} checked={current().printer} onChange={(value) => update("printer", value)} /><Toggle label={t("session.smartcard")} checked={current().smartcard} onChange={(value) => update("smartcard", value)} /><Toggle label={t("session.video")} checked={current().video} onChange={(value) => update("video", value)} /><Toggle label={t("session.microphone")} checked={current().microphone} onChange={(value) => update("microphone", value)} /><Toggle label={t("session.admin")} checked={current().adminSession} onChange={(value) => update("adminSession", value)} /></Show></div>
           </Show>
           <div class="shares">
+            <Show when={desktopShares()}>
+              <label class="select-label">{t("shares.mode")}
+                <select value={folderMode()} onChange={event => {
+                  update("folderMode", event.currentTarget.value as RemoteProfile["folderMode"]);
+                  update("shareWrite", false);
+                }}>
+                  <option value="off">{t("vm.off")}</option>
+                  <Show when={current().protocol === "rdp"}><option value="native" selected={folderMode() === "native"}>{t("shares.native")}</option></Show>
+                  <option value="sshfs">SSHFS</option>
+                </select>
+              </label>
+              <Show when={sshShares()}><p>{t("shares.desktopHelp")}</p></Show>
+            </Show>
             <Show when={sshShares()}>
-            <label class="select-label">{t("shares.transport")}
+            <label class="select-label">{t(desktopShares() ? "shares.target" : "shares.transport")}
               <select value={current().shareGuest} onChange={event => {
                 update("shareGuest",event.currentTarget.value);
                 update("shareWrite",false);
@@ -955,14 +970,14 @@ export function App() {
               </select>
             </label>
             <Show when={current().shareGuest}>
-              <p>{t(vrde() ? "shares.help" : "pc.shareHelp")}</p>
-              <Show when={!vrde()}><button class="secondary small" onClick={async()=>{try{await invoke("stop_rustdesk_shares",{profileId:current().id});setStatus({key:"pc.stopped"});}catch(error){setStatus({key:"state.connectFailed",error});}}}>{t("pc.stop")}</button></Show>
+              <Show when={!desktopShares()}><p>{t(vrde() ? "shares.help" : "pc.shareHelp")}</p></Show>
+              <Show when={current().protocol === "rustdesk"}><button class="secondary small" onClick={async()=>{try{await invoke("stop_rustdesk_shares",{profileId:current().id});setStatus({key:"pc.stopped"});}catch(error){setStatus({key:"state.connectFailed",error});}}}>{t("pc.stop")}</button></Show>
               <Toggle label={t("shares.write")} checked={current().shareWrite} onChange={v => update("shareWrite",v)} />
             </Show>
             </Show>
-            <Show when={!sshShares() || current().shareGuest}>
+            <Show when={sshShares() ? current().shareGuest : folderMode() === "native"}>
             <div class="shares-head"><span>{t("session.shares")}</span><button class="secondary small" onClick={addFolder}>{t("session.addFolder")}</button></div>
-            <Show when={activeFolders().length > 0} fallback={<p class="shares-empty">{t("session.noShares")}</p>}>
+            <Show when={activeFolders().length > 0} fallback={<p class="shares-empty">{t(sshShares() ? "shares.empty" : "session.noShares")}</p>}>
               <ul class="share-list"><For each={activeFolders()}>{(folder, index) => (
                 <li>
                   <input value={folder.name} onInput={(event) => renameFolder(index(), event.currentTarget.value)} aria-label={t("session.shareName")} />
