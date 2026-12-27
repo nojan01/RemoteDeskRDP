@@ -2,6 +2,12 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.38 – 2026-12-27
+
+- Beim Umbenennen von RDP- und SSHFS-Freigaben bleibt der Cursor im Eingabefeld.
+- „SSH-Schlüssel einrichten“ ist in SSH-Profilen und bei ausgewähltem SSHFS-Ziel verfügbar. Der Assistent prüft die Anmeldung und unterstützt Linux, macOS, BSD und Windows-Standardkonten mit OpenSSH.
+- Folder names retain keyboard focus while editing. Set up SSH keys directly in SSH profiles or SSHFS settings for Linux, macOS, BSD and Windows standard accounts with OpenSSH.
+
 ## 0.7.37 – 2026-12-27
 
 - RDP und VNC können Mac-Ordner per SSHFS unter `~/RemoteDeskRDP/` auf Linux bereitstellen. Unter „Arbeitsumgebung → Ordnerfreigabe“ SSHFS und das passende SSH-Profil auswählen. Erforderlich sind SSHFS auf Linux und eine SSH-Schlüsselanmeldung.
