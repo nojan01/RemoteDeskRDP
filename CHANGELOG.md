@@ -2,6 +2,12 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.41 – 2026-12-28
+
+- Tasten pro RDP- oder VRDE-Profil neu zuordnen. Mit 41=86,86=41 lassen sich zwei Tasten tauschen.
+- Zusätzliche FreeRDP-Parameter zeilenweise konfigurieren. Die Hilfe erklärt alle unterstützten Optionen und Werte.
+- Remap keys and set supported FreeRDP parameters per RDP or VRDE profile. See Help for examples and valid ranges.
+
 ## 0.7.40 – 2026-12-27
 
 - Zielsystem für RDP auswählen. Windows, GNOME Remote Desktop, xRDP und KDE KRdp zeigen passende Geräteoptionen. Bestehende Profile behalten die bisherige Auswahl unter „Sonstige“.

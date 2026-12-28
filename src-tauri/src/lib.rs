@@ -18,6 +18,7 @@ mod desklet;
 mod vbox;
 mod reverse_share;
 mod linux_audio;
+mod rdp_options;
 mod cups;
 #[cfg(target_os = "macos")]
 mod cosmic_resize;
@@ -252,6 +253,10 @@ struct RemoteProfile {
     /// Tastaturlayout als Hex-Kennung (z. B. 0x00000407) oder Name.
     #[serde(default)]
     keyboard_layout: String,
+    #[serde(default)]
+    keyboard_remap: String,
+    #[serde(default)]
+    extra_rdp_args: String,
     /// Windows-Zeitzonenname, z. B. "W. Europe Standard Time".
     #[serde(default)]
     timezone: String,
@@ -605,6 +610,7 @@ fn validate_rdp_extras(profile: &RemoteProfile) -> Result<(), String> {
         return Err("err.multimonScale".into());
     }
     ensure_list_value(profile.keyboard_layout.trim())?;
+    rdp_options::arguments(profile)?;
     let monitors = profile.monitors.trim();
     if !monitors.is_empty()
         && (monitors.len() > 64
@@ -1300,9 +1306,7 @@ fn rdp_arguments(profile: &RemoteProfile, backend: Backend) -> Result<Vec<String
     if profile.entra_id {
         arguments.push("/sec:aad".into());
     }
-    if !profile.keyboard_layout.trim().is_empty() {
-        arguments.push(format!("/kbd:layout:{}", profile.keyboard_layout.trim()));
-    }
+    arguments.extend(rdp_options::arguments(profile)?);
     if !profile.timezone.trim().is_empty() {
         arguments.push(format!("/timezone:{}", profile.timezone.trim()));
     }
@@ -3774,6 +3778,8 @@ mod tests {
             multimon: false,
             monitors: String::new(),
             keyboard_layout: String::new(),
+            keyboard_remap: String::new(),
+            extra_rdp_args: String::new(),
             timezone: String::new(),
             remote_app_program: String::new(),
             remote_app_cmd: String::new(),

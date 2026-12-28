@@ -24,3 +24,14 @@ clang -std=gnu11 "${includes[@]}" "${project_root}/scripts/tests/freerdp-apple-d
   "${frameworks}/libfreerdp3.${freerdp_version}.dylib" \
   "${frameworks}/libwinpr3.${freerdp_version}.dylib" -o "${test_root}/TestAppleDragDownload"
 "${test_root}/TestAppleDragDownload"
+clang -std=gnu11 "${includes[@]}" "${project_root}/scripts/tests/freerdp-options.c" \
+  -L "${frameworks}" -Wl,-rpath,"${frameworks}" \
+  "${frameworks}/libfreerdp-client3.${freerdp_version}.dylib" \
+  "${frameworks}/libfreerdp3.${freerdp_version}.dylib" \
+  "${frameworks}/libwinpr3.${freerdp_version}.dylib" -o "${test_root}/TestOptions"
+"${test_root}/TestOptions" /v:localhost /kbd:remap:41=86,remap:86=41
+"${test_root}/TestOptions" /v:localhost /kbd:layout:0x00000407,remap:41=86,remap:86=41 \
+  +fonts -wallpaper +themes -aero +window-drag -menu-anims +compression \
+  +heartbeat +mouse-motion -grab-keyboard +decorations /timeout:15000 \
+  /frame-ack:2 /compression-level:2
+echo 'PASS: FreeRDP keyboard mappings, layout and advanced options'

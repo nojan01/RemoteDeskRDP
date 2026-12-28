@@ -69,6 +69,8 @@ const trustedLinksKey = "remotedesk.trustedLinks";
 function linkFingerprint(profile: RemoteProfile, ssh?: RemoteProfile, targets?: RemoteProfile[]) {
   return JSON.stringify([
     profile.id, profile.protocol, profile.host, profile.username,
+    ...(["rdp", "vrde"].includes(profile.protocol) && (profile.keyboardRemap || profile.extraRdpArgs)
+      ? [profile.keyboardRemap, profile.extraRdpArgs] : []),
     ...(["rdp","vnc"].includes(profile.protocol) && profile.pc?.direct ? [profile.pc.mac,profile.pc.broadcast,profile.rdpTcpPort,profile.vncPort] : []),
     ...(profile.protocol === "rdp" && profile.rdpTarget !== "other" ? [profile.rdpTarget,profile.cupsSsh,profile.macPrinter,
       targets?.filter(p => p.id === profile.cupsSsh).map(p => [p.host,p.username,p.sshPort])] : []),
@@ -986,6 +988,18 @@ export function App() {
           <datalist id="keyboard-layouts"><For each={keyboardLayouts}>{(layout) => <option value={layout.id}>{layout.label}</option>}</For></datalist>
           <datalist id="windows-timezones"><For each={windowsTimezones}>{(zone) => <option value={zone} />}</For></datalist>
           <p>{t("locale.note")}</p>
+          <div class="field-grid">
+            <label class="wide"><span>{t("locale.remap")}</span>
+              <input spellcheck={false} value={current().keyboardRemap} placeholder="41=86,86=41"
+                onInput={event => update("keyboardRemap", event.currentTarget.value)} />
+              <small>{t("locale.remapHint")}</small>
+            </label>
+            <label class="wide"><span>{t("locale.extra")}</span>
+              <textarea rows={4} spellcheck={false} value={current().extraRdpArgs} placeholder={"+fonts\n-wallpaper"}
+                onInput={event => update("extraRdpArgs", event.currentTarget.value)} />
+              <small>{t("locale.extraHint")}</small>
+            </label>
+          </div>
         </section></Show>
 
         <Show when={desktopShares() || vrde() || current().protocol==="rustdesk"}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("session.eyebrow")}</span><h2>{t("session.title")}</h2></div><span class="keychain">{t("session.keychain")}</span></div>
