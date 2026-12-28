@@ -2,6 +2,11 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.42 – 2026-12-28
+
+- Für das RDP-Ziel „Linux · GNOME Remote Desktop“ aktiviert die feste Farbtiefe 32 Bit jetzt den erforderlichen Grafikkanal GFX. Ältere Profile mit geringerer Farbtiefe verwenden die automatische Aushandlung.
+- For the Linux · GNOME Remote Desktop target, selecting 32-bit colour now enables the required GFX channel. Profiles with lower colour depths use automatic negotiation.
+
 ## 0.7.41 – 2026-12-28
 
 - Tasten pro RDP- oder VRDE-Profil neu zuordnen. Mit 41=86,86=41 lassen sich zwei Tasten tauschen.

@@ -35,3 +35,6 @@ clang -std=gnu11 "${includes[@]}" "${project_root}/scripts/tests/freerdp-options
   +heartbeat +mouse-motion -grab-keyboard +decorations /timeout:15000 \
   /frame-ack:2 /compression-level:2
 echo 'PASS: FreeRDP keyboard mappings, layout and advanced options'
+"${test_root}/TestOptions" /v:localhost
+"${test_root}/TestOptions" /v:localhost /bpp:32 /gfx
+echo 'PASS: GNOME automatic and fixed 32-bit depth with GFX'

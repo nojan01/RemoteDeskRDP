@@ -272,6 +272,7 @@ export const en: Record<string, string> = {
   "display.depth.16": "16 bit – high colour, noticeably less data",
   "display.depth.15": "15 bit – high colour",
   "display.depth.8": "8 bit – 256 colours, for very slow links",
+  "display.gnomeDepth": "GNOME Remote Desktop requires 32-bit colour. Selecting 32 bits explicitly enables the GFX graphics channel. Older profiles with lower colour depths use automatic negotiation.",
   "display.depthNote": "A lower colour depth transfers less data and helps on narrow links. On a local network “Automatic” is the right choice.",
   "display.resizeNote": "“Follow with the resolution” changes the server resolution while enlarging and needs the display control channel. If the server does not offer it, “Scale the image to the window” gives you a freely resizable window.",
 
@@ -370,7 +371,7 @@ export const en: Record<string, string> = {
   "help.reconnect.body": "<p>Without this switch FreeRDP ends the session for good on the first lost beat – reconnection is off by default there. With it on, the client tries up to twenty times to resume the existing session; windows, running programs and the clipboard survive.</p><p>This only takes effect if the server issued a reconnection cookie at logon. If it did not, the switch stays without effect – it cannot do harm.</p><p>A common cause of dropouts are virtual machines the host suspends because they appear idle. In Parallels the setting is called “Pause idle” under Configure ▸ Options ▸ Optimization; while it is on, the machine freezes regularly during an RDP session.</p>",
 
   "help.display.h": "Window size and resolution",
-  "help.display.body": "<p>The window mode sets the initial size: fixed resolution, usable screen area or full screen. “Follow with the resolution” changes the server resolution while enlarging and needs the server's display control channel. Without it, “Scale the image to the window” gives you a freely resizable window whose image grows along. In full screen ⌃⌥⏎ switches back.</p>",
+  "help.display.body": "<p>GNOME Remote Desktop requires 32-bit colour. Selecting 32 bits explicitly enables the GFX graphics channel. Older profiles with lower colour depths use automatic negotiation.</p><p>The window mode sets the initial size: fixed resolution, usable screen area or full screen. “Follow with the resolution” changes the server resolution while enlarging and needs the server's display control channel. Without it, “Scale the image to the window” gives you a freely resizable window whose image grows along. In full screen ⌃⌥⏎ switches back.</p>",
 
   "help.files.h": "Exchanging files",
   "help.files.body": "<p>Copy and paste works in both directions, for text as well as for files. Files from the session are only downloaded to the Mac when you paste; for large files that takes accordingly long.</p><p><b>Dragging from the Mac into the session:</b> simply drag files out of the Finder into the session window and drop them there. They land where you release them.</p><p><b>Dragging from the session onto the Mac:</b> click the file in the guest system, then <b>hold the Option key ⌥</b> and drag out of the window with the mouse button held down. The Option key is necessary because RDP has no drag and drop: the client cannot see what is being dragged inside the guest system, and only treats the Option key as the instruction to copy the selection and continue the drag on the Mac. Without it, every move out of the window with the button held – while selecting text, for instance – would trigger the operation.</p>",
@@ -417,7 +418,7 @@ export const en: Record<string, string> = {
     "<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>",
 
   "license.rustdesk.h": "RustDesk 1.5.5 – License AGPL-3.0",
-  "license.rustdesk.body": "<p>© RustDesk contributors. Optional, separate, unmodified application. License in Resources/resources/licenses/RustDesk-AGPL.txt inside the app. Source</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.41/rustdesk-1.5.5-source.tar.gz</p>",
+  "license.rustdesk.body": "<p>© RustDesk contributors. Optional, separate, unmodified application. License in Resources/resources/licenses/RustDesk-AGPL.txt inside the app. Source</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.42/rustdesk-1.5.5-source.tar.gz</p>",
   "license.modules.h": "Modules used and their licences",
   "license.modules.body":
     "<p>RemoteDeskRDP ships the following third-party components. The full licence text of each project is authoritative.</p>" +

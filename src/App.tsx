@@ -524,6 +524,7 @@ export function App() {
   };
   const vrde = () => current().protocol === "vrde";
   const graphicalRdp = () => vrde() || current().protocol === "rdp";
+  const gnomeRdp = () => current().protocol === "rdp" && current().rdpTarget === "gnome";
   const linuxRdp = () => current().protocol === "rdp" && ["gnome","xrdp","krdp"].includes(current().rdpTarget);
   const nativeDrives = () => current().protocol === "rdp" && !["gnome","krdp"].includes(current().rdpTarget);
   const [macPrinters,setMacPrinters] = createSignal<string[]>([]);
@@ -955,13 +956,13 @@ export function App() {
               <small>{t("display.waylandNote")}</small>
             </label>
           </Show>
-          <label class="select-label"><span>{t("display.depth")}</span><select value={current().colorDepth} onChange={(event) => update("colorDepth", event.currentTarget.value as ColorDepth)}>
+          <label class="select-label"><span>{t("display.depth")}</span><select value={gnomeRdp() && current().colorDepth !== "32" ? "auto" : current().colorDepth} onChange={(event) => update("colorDepth", event.currentTarget.value as ColorDepth)}>
             <option value="auto">{t("display.depth.auto")}</option>
             <option value="32">{t("display.depth.32")}</option>
-            <option value="24">{t("display.depth.24")}</option>
-            <option value="16">{t("display.depth.16")}</option>
-            <option value="15">{t("display.depth.15")}</option>
-            <option value="8">{t("display.depth.8")}</option>
+            <option hidden={gnomeRdp()} disabled={gnomeRdp()} value="24">{t("display.depth.24")}</option>
+            <option hidden={gnomeRdp()} disabled={gnomeRdp()} value="16">{t("display.depth.16")}</option>
+            <option hidden={gnomeRdp()} disabled={gnomeRdp()} value="15">{t("display.depth.15")}</option>
+            <option hidden={gnomeRdp()} disabled={gnomeRdp()} value="8">{t("display.depth.8")}</option>
           </select></label>
           <div class="port-row">
             <label class="select-label"><span>{t("display.scale")}</span><select value={String(current().scale)} onChange={(event) => update("scale", Number(event.currentTarget.value))}>
@@ -975,7 +976,7 @@ export function App() {
               <For each={[100, 125, 150, 175, 200, 250, 300, 400, 500]}>{(value) => <option value={String(value)}>{value} %</option>}</For>
             </select></label>
           </div>
-          <p>{t("display.depthNote")}</p>
+          <p>{t(gnomeRdp() ? "display.gnomeDepth" : "display.depthNote")}</p>
           <p>{t("display.resizeNote")}</p>
           <p>{t("display.scaleNote")}</p>
         </section></Show>
