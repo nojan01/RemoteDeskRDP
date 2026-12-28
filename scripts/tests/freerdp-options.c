@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <string.h>
 #include <freerdp/client/cmdline.h>
 #include <freerdp/locale/keyboard.h>
 #include <freerdp/settings.h>
@@ -8,6 +9,12 @@ int main(int argc, char **argv)
     rdpSettings *s = freerdp_settings_new(0);
     assert(s);
     assert(freerdp_client_settings_parse_command_line_arguments(s, argc, argv, FALSE) == 0);
+    if (argc == 2 || (argc == 4 && !strcmp(argv[2], "/bpp:32"))) {
+        assert(freerdp_settings_get_uint32(s, FreeRDP_ColorDepth) == 32);
+        assert(freerdp_settings_get_bool(s, FreeRDP_SupportGraphicsPipeline));
+        freerdp_settings_free(s);
+        return 0;
+    }
     const char *map = freerdp_settings_get_string(s, FreeRDP_KeyboardRemappingList);
     assert(map);
     FREERDP_REMAP_TABLE *table = freerdp_keyboard_remap_string_to_list(map);

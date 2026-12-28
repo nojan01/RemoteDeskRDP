@@ -1191,6 +1191,17 @@ fn rdp_target(host: &str, port: u16) -> String {
 /// schließen sich gegenseitig aus, FreeRDP bricht sonst beim Parsen ab.
 fn display_arguments(profile: &RemoteProfile, backend: Backend) -> Vec<String> {
     let mut arguments = Vec::new();
+    // FreeRDP skips automatic GFX setup with /bpp. GNOME requires GFX and 32 bits.
+    let gnome = profile.protocol == Protocol::Rdp && profile.rdp_target == cups::Target::Gnome;
+    let append_depth = |args: &mut Vec<String>| {
+        if gnome {
+            if profile.color_depth == ColorDepth::Bits32 {
+                args.extend(["/bpp:32".into(), "/gfx".into()]);
+            }
+        } else if let Some(bits) = profile.color_depth.bits() {
+            args.push(format!("/bpp:{bits}"));
+        }
+    };
     // Mit `/multimon` legt der SDL-Client je Monitor ein randloses Fenster in
     // Monitorgröße an. Fenstergröße, Vollbild und `/smart-sizing` wertet er
     // dann nicht aus (sdl_context.cpp), deshalb entfallen sie hier.
@@ -1200,9 +1211,7 @@ fn display_arguments(profile: &RemoteProfile, backend: Backend) -> Vec<String> {
         if !monitors.is_empty() {
             arguments.push(format!("/monitors:{monitors}"));
         }
-        if let Some(bits) = profile.color_depth.bits() {
-            arguments.push(format!("/bpp:{bits}"));
-        }
+        append_depth(&mut arguments);
         if profile.resize_behavior == ResizeBehavior::Dynamic {
             arguments.push("+dynamic-resolution".into());
         }
@@ -1213,9 +1222,7 @@ fn display_arguments(profile: &RemoteProfile, backend: Backend) -> Vec<String> {
         DisplayMode::WorkArea => arguments.push("+workarea".into()),
         DisplayMode::Window => arguments.push(format!("/size:{}x{}", profile.width, profile.height)),
     }
-    if let Some(bits) = profile.color_depth.bits() {
-        arguments.push(format!("/bpp:{bits}"));
-    }
+    append_depth(&mut arguments);
     match profile.resize_behavior {
         // Der Cocoa-Client kennt den Display-Control-Kanal nicht. Ohne diesen
         // Rückfall bliebe das Fenster dort in fester Auflösung stehen.
@@ -4254,6 +4261,28 @@ mod tests {
     fn the_default_leaves_the_colour_depth_to_the_server() {
         let arguments = display_arguments(&profile(), Backend::Sdl);
         assert!(!arguments.iter().any(|a| a.starts_with("/bpp")));
+    }
+
+    #[test]
+    fn gnome_enables_gfx_for_32_bits_and_negotiates_legacy_depths() {
+        let mut p = profile();
+        p.rdp_target = cups::Target::Gnome;
+        for multimon in [false, true] {
+            p.multimon = multimon;
+            p.color_depth = ColorDepth::Auto;
+            let automatic = display_arguments(&p, Backend::Sdl);
+            assert!(!automatic.iter().any(|a| a.starts_with("/bpp") || a == "/gfx"));
+            for depth in [ColorDepth::Bits8, ColorDepth::Bits15, ColorDepth::Bits16, ColorDepth::Bits24] {
+                p.color_depth = depth;
+                assert_eq!(display_arguments(&p, Backend::Sdl), automatic);
+            }
+            p.color_depth = ColorDepth::Bits32;
+            let fixed = display_arguments(&p, Backend::Sdl);
+            assert!(fixed.iter().any(|a| a == "/bpp:32"));
+            assert!(fixed.iter().any(|a| a == "/gfx"));
+        }
+        p.protocol = Protocol::Vrde;
+        assert!(display_arguments(&p, Backend::Sdl).contains(&"/bpp:32".to_string()));
     }
 
     #[test]
