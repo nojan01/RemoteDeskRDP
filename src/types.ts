@@ -72,6 +72,8 @@ export type RemoteProfile = {
   multimon: boolean;
   monitors: string;
   keyboardLayout: string;
+  keyboardRemap: string;
+  extraRdpArgs: string;
   timezone: string;
   /** @deprecated RemoteApp wurde aus der Oberfläche entfernt; die Felder bleiben,
    *  damit alte Profile unverändert geladen und gespeichert werden können. */
@@ -147,6 +149,8 @@ export const emptyProfile = (): RemoteProfile => ({
   multimon: false,
   monitors: "",
   keyboardLayout: "",
+  keyboardRemap: "",
+  extraRdpArgs: "",
   timezone: "",
   remoteAppProgram: "",
   remoteAppCmd: "",

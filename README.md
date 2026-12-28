@@ -543,3 +543,15 @@ Im RustDesk-Desktopprofil unter „Wayland-Auflösung über SSH anpassen“ das 
 Bei mehreren aktiven Bildschirmen den Ausgang angeben, etwa DP-1. GNOME erfordert einen einzelnen aktiven Bildschirm. Bei mehreren Wayland-Sockets erfolgt keine automatische Änderung. Die Auswahl des nächsten verfügbaren Modus verändert auch den lokalen Bildschirm und andere Sitzungen auf diesem Bildschirm. Die Funktion ist an den gestarteten RustDesk-Prozess gebunden. Bei dessen Ende versucht sie, den ursprünglichen Modus wiederherzustellen. Ein manuell gewechselter Modus bleibt erhalten. Bei einem Verbindungsabbruch kann die Wiederherstellung ausbleiben.
 
 Bei der VirtualBox-Konsole bleibt die bisherige Option unter „Bild auf Fenstergröße skalieren“ für Virtual-1 erhalten. Der letzte Modus bleibt hier nach dem Trennen aktiv.
+
+### Keyboard remapping and FreeRDP parameters
+
+In an RDP or VirtualBox console (VRDE) profile, open **Keyboard, time zone and FreeRDP parameters**. Enter `41=86,86=41` in **Keyboard remapping** to swap two decimal RDP scan codes while keeping your selected layout. In **Additional FreeRDP parameters**, enter one supported option per line, for example:
+
+```text
++fonts
+-wallpaper
+/timeout:15000
+```
+
+See the in-app Help for the full list and limits. Save and reconnect to apply changes. Clear both fields to restore defaults.
