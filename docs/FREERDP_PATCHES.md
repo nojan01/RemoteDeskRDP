@@ -5,7 +5,7 @@ greifen ein, beide liegen in `scripts/patches/`:
 
 | Patch | Ziel | Dateien |
 |---|---|---|
-| `freerdp-3.34.2-macos-client.patch` | FreeRDP, Tag `3.34.2` | 15 |
+| `freerdp-3.35.0-macos-client.patch` | FreeRDP, Tag `3.35.0` | 15 |
 | `sdl-3.2.28-clipboard-poll.patch` | SDL, Tag `release-3.2.28` | 2 |
 
 `scripts/build-freerdp-backend.sh` setzt die betroffenen Dateien zuerst per
@@ -20,7 +20,7 @@ Die Patchköpfe selbst gliedern nach Thema. Dieses Dokument gliedert nach
 
 ---
 
-## Teil A — FreeRDP 3.34.2
+## Teil A — FreeRDP 3.35.0
 
 ### `channels/rdpsnd/client/rdpsnd_main.c`
 
@@ -83,7 +83,7 @@ hinzuzufügen; die gemeinsamen Funktionen sollen aus derselben Bibliothek stamme
 
 ### Renderpfad aus Upstream (kein eigener Patch mehr)
 
-FreeRDP 3.34.2 sammelt im Ereignis `SDL_EVENT_USER_UPDATE` alle ausstehenden
+FreeRDP 3.35.0 sammelt im Ereignis `SDL_EVENT_USER_UPDATE` alle ausstehenden
 Rechtecke und ruft danach einmal `drawToWindows()` auf. Unser früherer
 `presentWindows()`-/`present`-Schalter entfällt vollständig. Dadurch bleiben
 das neue Diagnose-Overlay und die Renderer-Ereignisse unverändert erhalten.
@@ -285,9 +285,17 @@ upstream erledigt.
 ### Entfallen gegenüber 3.33.1
 
 Der eigene Renderpatch ist durch den Upstream-Pfad ersetzt. Die übrigen
-Anpassungen wurden gegen den unveränderten Tag 3.34.2 neu erzeugt. Insbesondere
+Anpassungen wurden gegen den unveränderten Tag 3.35.0 neu erzeugt. Insbesondere
 bleiben die neuen Prüfungen bei Clipboard-Formaten, die Änderungen an der
 Monitoranordnung sowie die Dialog- und UDP-Korrekturen von FreeRDP erhalten.
+
+### Portierung auf 3.35.0
+
+Der Patch basiert auf Commit `61927fa6a2a2176434cf9135bb70a0081da05e48`.
+Bei einer lokalen Dateiauswahl per Drag-and-drop hat die eigene URI-Liste
+Vorrang. Sonst prüft SDL die Herkunft der Zwischenablage über
+`ownsClipboard()`. Die native Windows-Schnittstelle bleibt erhalten.
+Für macOS wird die Monitorgröße weiterhin ohne Vollbildfenster ermittelt.
 
 ## Pflege
 
@@ -312,10 +320,10 @@ Patch nach einer Änderung neu erzeugen (Prosakopf erhalten, Diff neu):
 
 ```bash
 cd .build/freerdp/FreeRDP
-sed '/^diff --git/,$d' ../../../scripts/patches/freerdp-3.34.2-macos-client.patch > /tmp/head.txt
+sed '/^diff --git/,$d' ../../../scripts/patches/freerdp-3.35.0-macos-client.patch > /tmp/head.txt
 git diff -- $(git diff --name-only) > /tmp/diff.patch
 cat /tmp/head.txt /tmp/diff.patch \
-  > ../../../scripts/patches/freerdp-3.34.2-macos-client.patch
+  > ../../../scripts/patches/freerdp-3.35.0-macos-client.patch
 ```
 
 Vor dem Bau immer `git apply --check` laufen lassen — ein Patch, der nicht mehr

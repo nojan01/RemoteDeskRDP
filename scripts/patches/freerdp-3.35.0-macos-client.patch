@@ -1,7 +1,7 @@
-Anpassungen an FreeRDP 3.34.2 für RemoteDesk
+Anpassungen an FreeRDP 3.35.0 für RemoteDesk
 ============================================
 
-Erzeugt gegen den unveränderten Stand des Tags 3.34.2. Wird von
+Erzeugt gegen den unveränderten Stand des Tags 3.35.0. Wird von
 scripts/build-freerdp-backend.sh angewendet, nachdem die betroffenen Dateien
 per `git checkout --` zurückgesetzt wurden.
 
@@ -89,6 +89,42 @@ per `git checkout --` zurückgesetzt wurden.
    Die oeffentlichen Funktionen kommen aus freerdp-client; so werden interne
    OAuth-/RAIL-Helfer nicht erneut mit versteckten Symbolen gelinkt.
 
+diff --git a/channels/rdpsnd/client/rdpsnd_main.c b/channels/rdpsnd/client/rdpsnd_main.c
+index e6758c7..9c96790 100644
+--- a/channels/rdpsnd/client/rdpsnd_main.c
++++ b/channels/rdpsnd/client/rdpsnd_main.c
+@@ -323,14 +323,29 @@ static UINT rdpsnd_recv_server_audio_formats_pdu(rdpsndPlugin* rdpsnd, wStream*
+ 		if (!rdpsnd->ServerFormats)
+ 			return CHANNEL_RC_NO_MEMORY;
+ 
+-		rdpsnd->NumberOfServerFormats = wNumberOfFormats;
++		rdpsnd->NumberOfServerFormats = 0;
+ 
+ 		for (UINT16 index = 0; index < wNumberOfFormats; index++)
+ 		{
+-			AUDIO_FORMAT* format = &rdpsnd->ServerFormats[index];
++			/* Older xrdp advertises MP3 with zero bits per sample alongside PCM.
++			 * Skip this unsupported descriptor without relaxing codec validation. */
++			if (Stream_GetRemainingLength(s) < 18)
++				goto out_fail;
++			const BYTE* header = Stream_ConstPointer(s);
++			if ((header[0] == WAVE_FORMAT_MPEGLAYER3) && (header[1] == 0) &&
++			    (header[14] == 0) && (header[15] == 0))
++			{
++				const size_t length = 18u + header[16] + 256u * header[17];
++				if (Stream_GetRemainingLength(s) < length)
++					goto out_fail;
++				Stream_Seek(s, length);
++				continue;
++			}
++			AUDIO_FORMAT* format = &rdpsnd->ServerFormats[rdpsnd->NumberOfServerFormats];
+ 
+ 			if (!audio_format_read(s, format))
+ 				goto out_fail;
++			rdpsnd->NumberOfServerFormats++;
+ 		}
+ 	}
+ 
 diff --git a/client/Mac/CMakeLists.txt b/client/Mac/CMakeLists.txt
 index d690a72..d6923e6 100644
 --- a/client/Mac/CMakeLists.txt
@@ -203,7 +239,7 @@ index f647699..a461dee 100644
                  <rect key="frame" x="0.0" y="0.0" width="1024" height="768"/>
                  <autoresizingMask key="autoresizingMask"/>
 diff --git a/client/SDL/SDL3/sdl_clip.cpp b/client/SDL/SDL3/sdl_clip.cpp
-index 35c7ee5..edc6cdf 100644
+index 112d313..41b6392 100644
 --- a/client/SDL/SDL3/sdl_clip.cpp
 +++ b/client/SDL/SDL3/sdl_clip.cpp
 @@ -28,6 +28,7 @@
@@ -214,7 +250,7 @@ index 35c7ee5..edc6cdf 100644
  #include <winpr/image.h>
  
  #include <string_view>
-@@ -230,6 +231,9 @@ sdlClip::sdlClip(SdlContext* sdl)
+@@ -229,6 +230,9 @@ sdlClip::sdlClip(SdlContext* sdl)
  {
  	WINPR_ASSERT(sdl);
  
@@ -224,7 +260,7 @@ index 35c7ee5..edc6cdf 100644
  	std::stringstream ss;
  	ss << s_mime_freerdp_update << "-" << _uuid;
  	_mime_uuid = ss.str();
-@@ -249,6 +253,8 @@ sdlClip::~sdlClip()
+@@ -246,6 +250,8 @@ sdlClip::~sdlClip()
  	cliprdr_file_context_free(_file);
  	ClipboardDestroy(_system);
  	std::ignore = CloseHandle(_event);
@@ -233,7 +269,7 @@ index 35c7ee5..edc6cdf 100644
  }
  
  bool sdlClip::init(CliprdrClientContext* clip)
-@@ -297,6 +303,146 @@ bool sdlClip::uninit(CliprdrClientContext* clip)
+@@ -303,6 +309,146 @@ bool sdlClip::uninit(CliprdrClientContext* clip)
  	return true;
  }
  
@@ -380,7 +416,7 @@ index 35c7ee5..edc6cdf 100644
  bool sdlClip::contains(const char** mime_types, Sint32 count)
  {
  	for (Sint32 x = 0; x < count; x++)
-@@ -387,6 +533,10 @@ bool sdlClip::handleEvent(const SDL_ClipboardEvent& ev)
+@@ -399,6 +545,10 @@ bool sdlClip::handleEvent(const SDL_ClipboardEvent& ev)
  		ClipboardLockGuard systemlock(_system);
  		std::scoped_lock lock(_lock);
  		clearServerFormats();
@@ -391,7 +427,7 @@ index 35c7ee5..edc6cdf 100644
  	}
  
  	const std::string mime_html = s_mime_html;
-@@ -790,6 +940,10 @@ UINT sdlClip::ReceiveServerFormatList(CliprdrClientContext* context,
+@@ -820,6 +970,10 @@ UINT sdlClip::ReceiveServerFormatList(CliprdrClientContext* context,
  		clipboard->_current_mimetypes.emplace_back(s_mime_uri_list);
  		clipboard->_current_mimetypes.emplace_back(s_mime_gnome_copied_files);
  		clipboard->_current_mimetypes.emplace_back(s_mime_mate_copied_files);
@@ -402,7 +438,7 @@ index 35c7ee5..edc6cdf 100644
  	}
  	clipboard->_current_mimetypes.emplace_back(clipboard->_mime_uuid.c_str());
  
-@@ -822,7 +976,7 @@ UINT sdlClip::ReceiveServerFormatList(CliprdrClientContext* context,
+@@ -852,7 +1006,7 @@ UINT sdlClip::ReceiveServerFormatList(CliprdrClientContext* context,
  	return ret;
  }
  
@@ -411,7 +447,7 @@ index 35c7ee5..edc6cdf 100644
                                          const CLIPRDR_FORMAT_LIST_RESPONSE* formatListResponse)
  {
  	WINPR_ASSERT(context);
-@@ -830,6 +984,14 @@ UINT sdlClip::ReceiveFormatListResponse(WINPR_ATTR_UNUSED CliprdrClientContext*
+@@ -860,6 +1014,14 @@ UINT sdlClip::ReceiveFormatListResponse(WINPR_ATTR_UNUSED CliprdrClientContext*
  
  	if (formatListResponse->common.msgFlags & CB_RESPONSE_FAIL)
  		WLog_WARN(TAG, "format list update failed");
@@ -426,21 +462,21 @@ index 35c7ee5..edc6cdf 100644
  	return CHANNEL_RC_OK;
  }
  
-@@ -842,7 +1004,12 @@ std::shared_ptr<BYTE> sdlClip::getLocalData(uint32_t formatId, uint32_t& len)
- 	/* The local clipboard still holds what this session received from the server (the
- 	 * server asked before our format list reached it). Reading it through SDL would call
- 	 * ClipDataCb and ask the server for its own data, so fail the request instead. */
--	if (hasMime(offered, _mime_uuid.c_str()))
+@@ -874,7 +1036,12 @@ std::shared_ptr<BYTE> sdlClip::getLocalData(uint32_t formatId, uint32_t& len)
+ 	 * native file backend would call ClipDataCb and ask the server for its own data, so
+ 	 * fail the request instead. ownsClipboard() also detects OLE-owned offers: their
+ 	 * private MIME type is not visible to SDL. */
+-	if (ownsClipboard())
 +	std::string dropped;
 +	{
 +		std::scoped_lock lock(_lock);
 +		dropped = _drop_uri_list;
 +	}
-+	if (dropped.empty() && hasMime(offered, _mime_uuid.c_str()))
++	if (dropped.empty() && ownsClipboard())
  	{
  		WLog_Print(_log, WLOG_DEBUG, "local clipboard holds server data, not answering request");
  		return {};
-@@ -946,7 +1113,14 @@ std::shared_ptr<BYTE> sdlClip::getLocalData(uint32_t formatId, uint32_t& len)
+@@ -978,7 +1145,14 @@ std::shared_ptr<BYTE> sdlClip::getLocalData(uint32_t formatId, uint32_t& len)
  		 * the channel thread needs the locks to deliver server data. */
  		size_t size = 0;
  		std::shared_ptr<void> sdldata;
@@ -504,7 +540,7 @@ index d21c4fc..17f67fc 100644
 +	HANDLE _server_files = nullptr;
  };
 diff --git a/client/SDL/SDL3/sdl_context.cpp b/client/SDL/SDL3/sdl_context.cpp
-index 4295896..6436249 100644
+index 0f97e51..7013d85 100644
 --- a/client/SDL/SDL3/sdl_context.cpp
 +++ b/client/SDL/SDL3/sdl_context.cpp
 @@ -48,6 +48,17 @@ static constexpr auto sdl_allow_screensaver = "sdl-allow-screensaver";
@@ -525,7 +561,7 @@ index 4295896..6436249 100644
  SdlContext::SdlContext(rdpContext* context)
      : _context(context), _log(WLog_Get(CLIENT_TAG("SDL"))), _cursor(nullptr, sdl_Pointer_FreeCopy),
        _rdpThreadRunning(false), _primary(nullptr, SDL_DestroySurface), _disp(this), _input(this),
-@@ -1337,6 +1348,22 @@ static bool onWindowEdge(SDL_WindowID id, float x, float y)
+@@ -1352,6 +1363,22 @@ static bool onWindowEdge(SDL_WindowID id, float x, float y)
  
  bool SdlContext::handleEvent(const SDL_MouseMotionEvent& ev)
  {
@@ -548,7 +584,7 @@ index 4295896..6436249 100644
  	SDL_Event copy{};
  	copy.motion = ev;
  	/* SDL follows a release outside the window with a motion clamped to its edge: drop it. */
-@@ -1554,6 +1581,15 @@ bool SdlContext::handleEvent(const SDL_DisplayEvent& ev)
+@@ -1572,6 +1599,15 @@ bool SdlContext::handleEvent(const SDL_DisplayEvent& ev)
  
  bool SdlContext::handleEvent(const SDL_MouseButtonEvent& ev)
  {
@@ -564,7 +600,7 @@ index 4295896..6436249 100644
  	SDL_Event copy = {};
  	copy.button = ev;
  	if (_rail.enabled())
-@@ -1816,6 +1852,176 @@ SDL_FRect SdlContext::pixelToScreen(SDL_WindowID id, const SDL_FRect& pos, bool
+@@ -1849,6 +1885,176 @@ SDL_FRect SdlContext::pixelToScreen(SDL_WindowID id, const SDL_FRect& pos, bool
  	return r;
  }
  
@@ -741,7 +777,7 @@ index 4295896..6436249 100644
  bool SdlContext::handleEvent(const SDL_Event& ev)
  {
  	if ((ev.type >= SDL_EVENT_DISPLAY_FIRST) && (ev.type <= SDL_EVENT_DISPLAY_LAST))
-@@ -1878,6 +2084,14 @@ bool SdlContext::handleEvent(const SDL_Event& ev)
+@@ -1924,6 +2130,14 @@ bool SdlContext::handleEvent(const SDL_Event& ev)
  			const auto& cev = ev.key;
  			return getInputChannelContext().handleEvent(cev);
  		}
@@ -757,12 +793,12 @@ index 4295896..6436249 100644
  			return true;
  	}
 diff --git a/client/SDL/SDL3/sdl_context.hpp b/client/SDL/SDL3/sdl_context.hpp
-index 7b56ff8..686e4b0 100644
+index 511b6fe..9e3084a 100644
 --- a/client/SDL/SDL3/sdl_context.hpp
 +++ b/client/SDL/SDL3/sdl_context.hpp
-@@ -247,6 +247,12 @@ class SdlContext
- 	[[nodiscard]] bool handleEvent(const SDL_MouseWheelEvent& ev);
+@@ -251,6 +251,12 @@ class SdlContext
  	[[nodiscard]] bool handleEvent(const SDL_TouchFingerEvent& ev);
+ 	[[nodiscard]] bool handlePenEvent(const SDL_Event& ev);
  
 +	/* RemoteDesk: Ziehen und Fallenlassen vom Mac in die Sitzung. */
 +	[[nodiscard]] bool handleEvent(const SDL_DropEvent& ev);
@@ -773,7 +809,7 @@ index 7b56ff8..686e4b0 100644
  	void addOrUpdateDisplay(SDL_DisplayID id);
  	void deleteDisplay(SDL_DisplayID id);
  
-@@ -352,6 +358,16 @@ class SdlContext
+@@ -357,6 +363,16 @@ class SdlContext
  
  	uint32_t _windowWidth = 0;
  	uint32_t _windowHeight = 0;
@@ -791,10 +827,10 @@ index 7b56ff8..686e4b0 100644
  	std::thread _thread;
  	std::vector<COMMAND_LINE_ARGUMENT_A> _args;
 diff --git a/client/SDL/SDL3/sdl_window.cpp b/client/SDL/SDL3/sdl_window.cpp
-index 796d18d..f1eba02 100644
+index 27c831b..4ccd74b 100644
 --- a/client/SDL/SDL3/sdl_window.cpp
 +++ b/client/SDL/SDL3/sdl_window.cpp
-@@ -960,6 +960,7 @@ SdlWindow SdlWindow::createPopup(SDL_Window* parent, const SDL_Rect& rect, bool
+@@ -968,6 +968,7 @@ SdlWindow SdlWindow::createPopup(SDL_Window* parent, const SDL_Rect& rect, bool
  	return SdlWindow{ parent, rect, transparent, tooltip };
  }
  
@@ -802,7 +838,7 @@ index 796d18d..f1eba02 100644
  static SDL_Window* createDummy(SDL_DisplayID id)
  {
  	const auto x = SDL_WINDOWPOS_CENTERED_DISPLAY(id);
-@@ -996,9 +997,16 @@ static SDL_Window* createDummy(SDL_DisplayID id)
+@@ -1004,9 +1005,16 @@ static SDL_Window* createDummy(SDL_DisplayID id)
  	}
  	return window;
  }
@@ -816,10 +852,10 @@ index 796d18d..f1eba02 100644
 +	 * liefert dieselben Werte ohne Fenster. */
 +	return queryDisplay(id, forceAsPrimary);
 +#else
- 	if (sdl::utils::isWaylandDriver() || sdl::utils::isX11Driver())
+ 	if (sdl::utils::isWaylandDriver() || sdl::utils::isX11Driver() || sdl::utils::isWindowsDriver())
  		return queryDisplay(id, forceAsPrimary);
  
-@@ -1017,10 +1025,16 @@ rdpMonitor SdlWindow::query(SDL_DisplayID id, bool forceAsPrimary)
+@@ -1025,10 +1033,16 @@ rdpMonitor SdlWindow::query(SDL_DisplayID id, bool forceAsPrimary)
  		;
  
  	return query(window.get(), id, forceAsPrimary);
@@ -836,7 +872,7 @@ index 796d18d..f1eba02 100644
  	std::unique_ptr<SDL_Window, void (*)(SDL_Window*)> window(createDummy(id), SDL_DestroyWindow);
  	if (!window)
  		return {};
-@@ -1036,6 +1050,7 @@ SDL_Rect SdlWindow::rect(SDL_DisplayID id, bool forceAsPrimary)
+@@ -1044,6 +1058,7 @@ SDL_Rect SdlWindow::rect(SDL_DisplayID id, bool forceAsPrimary)
  		;
  
  	return rect(window.get(), forceAsPrimary);
@@ -845,10 +881,10 @@ index 796d18d..f1eba02 100644
  
  bool SdlWindow::tryFallback(bool isFullscreen)
 diff --git a/client/common/client_cliprdr_file.c b/client/common/client_cliprdr_file.c
-index 0e10b2d..faf6f92 100644
+index a140193..0c7f959 100644
 --- a/client/common/client_cliprdr_file.c
 +++ b/client/common/client_cliprdr_file.c
-@@ -3325,6 +3325,101 @@ BOOL cliprdr_file_context_set_local_clipboard_data(CliprdrFileContext* file,
+@@ -3435,6 +3435,101 @@ BOOL cliprdr_file_context_set_local_clipboard_data(CliprdrFileContext* file,
  #endif
  }
  
@@ -997,12 +1033,12 @@ index e808958..b362cd0 100644
   * reads them, e.g. the Finder copying a file that was just downloaded. */
  static void remove_path(NSString *path)
 diff --git a/include/freerdp/client/client_cliprdr_file.h b/include/freerdp/client/client_cliprdr_file.h
-index 016ac14..61f8ef9 100644
+index fb534dd..88d2b1c 100644
 --- a/include/freerdp/client/client_cliprdr_file.h
 +++ b/include/freerdp/client/client_cliprdr_file.h
-@@ -168,6 +168,25 @@ extern "C"
- 	FREERDP_API char* cliprdr_file_context_get_local_uri_list(CliprdrFileContext* file,
- 	                                                          size_t* size);
+@@ -182,6 +182,25 @@ extern "C"
+ 	WINPR_ATTR_NODISCARD
+ 	FREERDP_API BOOL cliprdr_file_context_owns_local_clipboard(CliprdrFileContext* file);
  
 +	/** \brief RemoteDesk: downloads all server files of a FileGroupDescriptorW list now
 +	 *
@@ -1027,7 +1063,7 @@ index 016ac14..61f8ef9 100644
  }
  #endif
 diff --git a/scripts/bundle-mac-os.sh b/scripts/bundle-mac-os.sh
-index 7663de1..b8a2ed8 100755
+index 5e03ee3..42e993b 100755
 --- a/scripts/bundle-mac-os.sh
 +++ b/scripts/bundle-mac-os.sh
 @@ -125,6 +125,8 @@ echo "build target [$DEPLOYMENT_TARGET]"
@@ -1039,69 +1075,33 @@ index 7663de1..b8a2ed8 100755
   	-DWITH_MANPAGES=OFF \
  	-DBUILD_SHARED_LIBS=ON \
  	-DCMAKE_OSX_ARCHITECTURES=$CMAKE_ARCHS \
-@@ -165,6 +167,16 @@ then
-       git clone --depth 1 -b v2.0.3 https://github.com/mstorsjo/fdk-aac.git
-     fi
+@@ -164,6 +166,16 @@ if [ $BUILD_DEPS -ne 0 ]; then
+     git clone --depth 1 -b v2.0.3 https://github.com/mstorsjo/fdk-aac.git
+   fi
  
-+    # RemoteDesk: eigener SDL-Patch. SDL gleicht die macOS-Zwischenablage sonst nur
-+    # beim Fensterwechsel ab, wodurch in anderen Programmen kopierte Inhalte nie an
-+    # den Server gemeldet werden. Muss nach dem Klonen laufen, damit ein frischer
-+    # Quellbaum den Patch ebenfalls erhaelt.
-+    if [ -n "${REMOTEDESK_SDL_PATCH:-}" ]; then
-+      git -C "$SRC/SDL" checkout -- .
-+      git -C "$SRC/SDL" apply "$REMOTEDESK_SDL_PATCH"
-+      echo "Applied RemoteDesk SDL patch"
-+    fi
++  # RemoteDesk: eigener SDL-Patch. SDL gleicht die macOS-Zwischenablage sonst nur
++  # beim Fensterwechsel ab, wodurch in anderen Programmen kopierte Inhalte nie an
++  # den Server gemeldet werden. Muss nach dem Klonen laufen, damit ein frischer
++  # Quellbaum den Patch ebenfalls erhaelt.
++  if [ -n "${REMOTEDESK_SDL_PATCH:-}" ]; then
++    git -C "$SRC/SDL" checkout -- .
++    git -C "$SRC/SDL" apply "$REMOTEDESK_SDL_PATCH"
++    echo "Applied RemoteDesk SDL patch"
++  fi
 +
-     if [ -d $INSTALL ]; then
-       rm -rf $INSTALL
-     fi
-@@ -214,9 +226,9 @@ then
-     cd openssl
+   if [ -d $INSTALL ]; then
+     rm -rf $INSTALL
+   fi
+@@ -213,9 +225,9 @@ if [ $BUILD_DEPS -ne 0 ]; then
+   cd openssl
  
-     NPROC=$(sysctl -n hw.ncpu)
--    CFLAGS=$OSSL_FLAGS LDFLAGS=$OSSL_FLAGS $SRC/openssl/config --prefix=$INSTALL --libdir=lib no-asm no-tests no-docs no-apps zlib
--    CFLAGS=$OSSL_FLAGS LDFLAGS=$OSSL_FLAGS make -j $NPROC build_sw
--    CFLAGS=$OSSL_FLAGS LDFLAGS=$OSSL_FLAGS make -j $NPROC install_sw
-+    CFLAGS=$OSSL_FLAGS LDFLAGS="$OSSL_FLAGS -Wl,-headerpad_max_install_names" $SRC/openssl/config --prefix=$INSTALL --libdir=lib no-asm no-tests no-docs no-apps zlib
-+    CFLAGS=$OSSL_FLAGS LDFLAGS="$OSSL_FLAGS -Wl,-headerpad_max_install_names" make -j $NPROC build_sw
-+    CFLAGS=$OSSL_FLAGS LDFLAGS="$OSSL_FLAGS -Wl,-headerpad_max_install_names" make -j $NPROC install_sw
+   NPROC=$(sysctl -n hw.ncpu)
+-  CFLAGS=$OSSL_FLAGS LDFLAGS=$OSSL_FLAGS $SRC/openssl/config --prefix=$INSTALL --libdir=lib no-asm no-tests no-docs no-apps zlib
+-  CFLAGS=$OSSL_FLAGS LDFLAGS=$OSSL_FLAGS make -j $NPROC build_sw
+-  CFLAGS=$OSSL_FLAGS LDFLAGS=$OSSL_FLAGS make -j $NPROC install_sw
++  CFLAGS=$OSSL_FLAGS LDFLAGS="$OSSL_FLAGS -Wl,-headerpad_max_install_names" $SRC/openssl/config --prefix=$INSTALL --libdir=lib no-asm no-tests no-docs no-apps zlib
++  CFLAGS=$OSSL_FLAGS LDFLAGS="$OSSL_FLAGS -Wl,-headerpad_max_install_names" make -j $NPROC build_sw
++  CFLAGS=$OSSL_FLAGS LDFLAGS="$OSSL_FLAGS -Wl,-headerpad_max_install_names" make -j $NPROC install_sw
  
-     cd $BUILD
- 
-diff --git a/channels/rdpsnd/client/rdpsnd_main.c b/channels/rdpsnd/client/rdpsnd_main.c
-index e6758c7..9c96790 100644
---- a/channels/rdpsnd/client/rdpsnd_main.c
-+++ b/channels/rdpsnd/client/rdpsnd_main.c
-@@ -323,14 +323,29 @@ static UINT rdpsnd_recv_server_audio_formats_pdu(rdpsndPlugin* rdpsnd, wStream*
- 		if (!rdpsnd->ServerFormats)
- 			return CHANNEL_RC_NO_MEMORY;
- 
--		rdpsnd->NumberOfServerFormats = wNumberOfFormats;
-+		rdpsnd->NumberOfServerFormats = 0;
- 
- 		for (UINT16 index = 0; index < wNumberOfFormats; index++)
- 		{
--			AUDIO_FORMAT* format = &rdpsnd->ServerFormats[index];
-+			/* Older xrdp advertises MP3 with zero bits per sample alongside PCM.
-+			 * Skip this unsupported descriptor without relaxing codec validation. */
-+			if (Stream_GetRemainingLength(s) < 18)
-+				goto out_fail;
-+			const BYTE* header = Stream_ConstPointer(s);
-+			if ((header[0] == WAVE_FORMAT_MPEGLAYER3) && (header[1] == 0) &&
-+			    (header[14] == 0) && (header[15] == 0))
-+			{
-+				const size_t length = 18u + header[16] + 256u * header[17];
-+				if (Stream_GetRemainingLength(s) < length)
-+					goto out_fail;
-+				Stream_Seek(s, length);
-+				continue;
-+			}
-+			AUDIO_FORMAT* format = &rdpsnd->ServerFormats[rdpsnd->NumberOfServerFormats];
- 
- 			if (!audio_format_read(s, format))
- 				goto out_fail;
-+			rdpsnd->NumberOfServerFormats++;
- 		}
- 	}
+   cd $BUILD
  

@@ -419,12 +419,12 @@ export const de: Record<string, string> = {
     "<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>",
 
   "license.rustdesk.h": "RustDesk 1.5.5 – Lizenz AGPL-3.0",
-  "license.rustdesk.body": "<p>© RustDesk contributors. Optionale, eigenständige, unveränderte Anwendung. Lizenztext im App-Paket unter Resources/resources/licenses/RustDesk-AGPL.txt. Quellcode</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.42/rustdesk-1.5.5-source.tar.gz</p>",
+  "license.rustdesk.body": "<p>© RustDesk contributors. Optionale, eigenständige, unveränderte Anwendung. Lizenztext im App-Paket unter Resources/resources/licenses/RustDesk-AGPL.txt. Quellcode</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.43/rustdesk-1.5.5-source.tar.gz</p>",
   "license.modules.h": "Verwendete Module und deren Lizenzen",
   "license.modules.body":
     "<p>RemoteDeskRDP liefert die folgenden Fremdkomponenten mit. Maßgeblich ist jeweils der vollständige Lizenztext des Projekts.</p>" +
     "<p><b>Apache-2.0</b></p>" +
-    "<ul><li><b>FreeRDP 3.34.2</b> – RDP-Protokoll (<code>libfreerdp3</code>, <code>libfreerdp-client3</code>, <code>libwinpr3</code>, <code>libwinpr-tools3</code>, <code>libfreerdp-server3</code>, <code>libfreerdp-server-proxy3</code>, <code>libMacFreeRDP-library</code>)</li>" +
+    "<ul><li><b>FreeRDP 3.35.0</b> – RDP-Protokoll (<code>libfreerdp3</code>, <code>libfreerdp-client3</code>, <code>libwinpr3</code>, <code>libwinpr-tools3</code>, <code>libfreerdp-server3</code>, <code>libfreerdp-server-proxy3</code>, <code>libMacFreeRDP-library</code>)</li>" +
     "<li><b>OpenSSL 3</b> – Verschlüsselung (<code>libssl</code>, <code>libcrypto</code>)</li></ul>" +
     "<p><b>GNU LGPL 2.1 oder später</b></p>" +
     "<ul><li><b>FFmpeg 8.0.1</b> – Bildskalierung (<code>libavutil</code>, <code>libswscale</code>). Gebaut ohne <code>--enable-gpl</code> und ohne <code>--enable-nonfree</code>, es gilt daher die LGPL.</li>" +
@@ -461,8 +461,8 @@ export const de: Record<string, string> = {
 
   "license.freerdp.h": "Geänderte Dateien in FreeRDP und SDL",
   "license.freerdp.body":
-    "<p>Die Apache-2.0-Lizenz verlangt, geänderte Dateien kenntlich zu machen. RemoteDeskRDP verändert FreeRDP 3.34.2 in <b>15 Dateien</b> und SDL 3.2.28 in <b>2 Dateien</b>:</p>" +
-    "<p><b>FreeRDP 3.34.2</b></p>" +
+    "<p>Die Apache-2.0-Lizenz verlangt, geänderte Dateien kenntlich zu machen. RemoteDeskRDP verändert FreeRDP 3.35.0 in <b>15 Dateien</b> und SDL 3.2.28 in <b>2 Dateien</b>:</p>" +
+    "<p><b>FreeRDP 3.35.0</b></p>" +
     "<ul><li><code>channels/rdpsnd/client/rdpsnd_main.c</code> – überspringt nicht unterstützte MP3-Einträge von xrdp.</li><li><code>scripts/bundle-mac-os.sh</code> – baut zusätzlich den Cocoa-Client und die UDP-Übertragung mit und wendet den SDL-Patch an.</li>" +
     "<li><code>client/Mac/cli/MainMenu.xib</code> – hebt die feste Fenstergröße von 1024 × 768 auf.</li>" +
     "<li><code>client/Mac/cli/AppDelegate.h</code> – Deklaration zu <code>mac_set_view_size</code>.</li>" +

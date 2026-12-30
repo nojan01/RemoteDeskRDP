@@ -2,6 +2,11 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.43 – 2026-12-28
+
+- FreeRDP 3.35.0 bringt Korrekturen bei Grafik, Fensterdarstellung und Eingabe. Die macOS-Anpassungen für Zwischenablage und Dateitransfer sowie die GNOME-Farbtiefenkorrektur bleiben erhalten.
+- Updated to FreeRDP 3.35.0 with graphics, window and input fixes. Includes the macOS clipboard and file transfer patches and the GNOME 32-bit colour fix.
+
 ## 0.7.42 – 2026-12-28
 
 - Für das RDP-Ziel „Linux · GNOME Remote Desktop“ aktiviert die feste Farbtiefe 32 Bit jetzt den erforderlichen Grafikkanal GFX. Ältere Profile mit geringerer Farbtiefe verwenden die automatische Aushandlung.
