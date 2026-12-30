@@ -9,7 +9,7 @@ work_root="${project_root}/.build/freerdp"
 source_root="${work_root}/FreeRDP"
 backend_root="${project_root}/src-tauri/resources/freerdp"
 backend_app="${backend_root}/MacFreeRDP.app"
-freerdp_ref="${FREERDP_REF:-3.34.2}"
+freerdp_ref="${FREERDP_REF:-3.35.0}"
 # Seit 3.33 legt bundle-mac-os.sh Quellen, Bau und Ergebnis unter build-macos/
 # neben dem Skriptordner ab, nicht mehr im aktuellen Verzeichnis.
 build_base="${source_root}/build-macos"
@@ -72,7 +72,7 @@ fi
     client/SDL/SDL3/sdl_window.cpp \
     client/common/client_cliprdr_file.c client/common/client_cliprdr_file_apple.h \
     client/common/client_cliprdr_file_apple.m include/freerdp/client/client_cliprdr_file.h
-  git apply "${project_root}/scripts/patches/freerdp-3.34.2-macos-client.patch"
+  git apply "${project_root}/scripts/patches/freerdp-3.35.0-macos-client.patch"
   # SDL only compares the macOS clipboard when a window gains focus, so nothing
   # copied elsewhere ever reaches the session. bundle-mac-os.sh applies this
   # patch after cloning, so a fresh source tree is patched as well, and resets

@@ -1,6 +1,6 @@
 # FreeRDP release resource
 
-RemoteDeskRDP bundles patched FreeRDP 3.34.2 here as `MacFreeRDP.app`.
+RemoteDeskRDP bundles patched FreeRDP 3.35.0 here as `MacFreeRDP.app`.
 The preferred client is `Contents/MacOS/sdl-freerdp` (SDL3); the Cocoa client
 `Contents/MacOS/MacFreeRDP` remains available as a fallback. Both clients and
 all bundled libraries are universal (`arm64` and `x86_64`), use relative install
