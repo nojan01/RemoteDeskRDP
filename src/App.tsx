@@ -21,7 +21,7 @@ type Status = { key: string; name?: string; error?: unknown; params?: Record<str
 
 /** Reihenfolge der Hilfeabschnitte; die Texte stehen in den Wörterbüchern. */
 const helpSections = [
-  "targets", "wake", "macWake", "rustBoot", "virtual", "ports", "vnc", "ssh", "sftp", "mosh", "gateway", "udp", "reconnect", "display", "files", "folders",
+  "targets", "krdp", "wake", "macWake", "rustBoot", "virtual", "ports", "vnc", "ssh", "sftp", "mosh", "gateway", "udp", "reconnect", "display", "files", "folders",
   "limits", "printer", "smartcard", "video", "microphone", "admin", "signin", "entra", "multimon", "scaling", "keyboard", "security", "localNetwork", "appearance", "menubar", "dualbeam",
 ] as const;
 
@@ -74,7 +74,9 @@ function linkFingerprint(profile: RemoteProfile, ssh?: RemoteProfile, targets?: 
     ...(["rdp","vnc"].includes(profile.protocol) && profile.pc?.direct ? [profile.pc.mac,profile.pc.broadcast,profile.rdpTcpPort,profile.vncPort] : []),
     ...(profile.protocol === "rdp" && profile.rdpTarget !== "other" ? [profile.rdpTarget,profile.cupsSsh,profile.macPrinter,
       targets?.filter(p => p.id === profile.cupsSsh).map(p => [p.host,p.username,p.sshPort])] : []),
-    ...(profile.protocol === "rdp" && profile.audio && profile.audioSsh ? [profile.audioSsh,
+    ...(profile.protocol === "rdp" && profile.rdpTarget === "krdp" && profile.krdpAudioSsh ? [profile.krdpAudioSsh,
+      targets?.filter(p => p.id === profile.krdpAudioSsh).map(p => [p.host,p.username,p.sshPort])] : []),
+    ...(profile.protocol === "rdp" && profile.rdpTarget !== "krdp" && profile.audio && profile.audioSsh ? [profile.audioSsh,
       targets?.filter(p => p.id === profile.audioSsh).map(p => [p.host,p.username,p.sshPort])] : []),
     ...(profile.vmSsh ? [profile.vmSsh, profile.vmName, profile.vmWait, profile.vmStop, ssh?.host, ssh?.username, ssh?.sshPort] : []),
     ...(profile.protocol === "rustdesk" ? [profile.rustdeskMode, profile.rustdeskRelay,
@@ -524,15 +526,18 @@ export function App() {
   };
   const vrde = () => current().protocol === "vrde";
   const graphicalRdp = () => vrde() || current().protocol === "rdp";
-  const gnomeRdp = () => current().protocol === "rdp" && current().rdpTarget === "gnome";
+  const krdp = () => current().protocol === "rdp" && current().rdpTarget === "krdp";
+  const useMultimon = () => current().multimon && !krdp();
+  const restrictedDepth = () => current().protocol === "rdp" && ["gnome", "krdp"].includes(current().rdpTarget);
   const linuxRdp = () => current().protocol === "rdp" && ["gnome","xrdp","krdp"].includes(current().rdpTarget);
   const nativeDrives = () => current().protocol === "rdp" && !["gnome","krdp"].includes(current().rdpTarget);
   const [macPrinters,setMacPrinters] = createSignal<string[]>([]);
   const refreshPrinters = () => invoke<string[]>("mac_printers").then(setMacPrinters).catch(() => setStatus({key:"cups.error"}));
   createEffect(() => { if (linuxRdp()) void refreshPrinters(); });
-  const matchingSshProfiles = () => profiles().filter(p => p.protocol === "ssh" && p.id !== current().vmSsh &&
+  const audioHosts = () => profiles().filter(p => p.protocol === "ssh" && p.id !== current().vmSsh &&
     p.host.trim().toLowerCase() === current().host.trim().toLowerCase() &&
-    p.username.trim() && p.username.trim() === current().username.trim());
+    p.username.trim());
+  const matchingSshProfiles = () => audioHosts().filter(p => p.username.trim() === current().username.trim());
   const [audioBusy, setAudioBusy] = createSignal(false);
   const audioStep = async (action: "test" | "persist") => {
     const profile = current();
@@ -717,6 +722,7 @@ export function App() {
               if (next !== current().protocol) {
                 update("folderMode","off");
                 update("audioSsh","");
+                update("krdpAudioSsh","");
                 update("cupsSsh","");
                 update("rdpTarget","other");
                 update("shareGuest","");
@@ -743,7 +749,7 @@ export function App() {
                   <option value="windows">Windows</option>
                   <option value="gnome">Linux · GNOME Remote Desktop</option>
                   <option value="xrdp">Linux · xRDP</option>
-                  <option value="krdp">Linux · KDE KRdp</option>
+                  <option value="krdp">Linux · KDE KRDP</option>
                 </select>
               </label>
             </Show>
@@ -918,15 +924,15 @@ export function App() {
         </section></Show>
 
         <Show when={graphicalRdp()}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("display.eyebrow")}</span><h2>{t("display.title")}</h2></div></div>
-          <div class="toggle-grid"><Toggle label={t("display.multimon")} checked={current().multimon} onChange={(value) => { update("multimon", value); if (!value) update("monitors", ""); }} /></div>
-          <Show when={current().multimon}>
+          <Show when={!krdp()}><div class="toggle-grid"><Toggle label={t("display.multimon")} checked={useMultimon()} onChange={(value) => { update("multimon", value); if (!value) update("monitors", ""); }} /></div></Show>
+          <Show when={useMultimon()}>
             <label><span>{t("display.monitors")}</span><div class="password-input"><input value={current().monitors} onInput={(event) => update("monitors", event.currentTarget.value)} placeholder={t("display.monitorsAll")} /><button type="button" disabled={monitorsLoading()} onClick={() => void detectMonitors()}>{t("display.detectMonitors")}</button></div></label>
             <Show when={monitors().length > 0}>
               <div class="preset-row"><For each={monitors()}>{(monitor) => <button type="button" classList={{ preset: true, active: selectedMonitorIds().includes(String(monitor.id)) }} onClick={() => toggleMonitor(monitor.id)} title={`${monitor.width}×${monitor.height} @ ${monitor.x},${monitor.y}`}>{`${monitor.id}: ${monitor.name}${monitor.primary ? " ★" : ""}`}</button>}</For></div>
             </Show>
             <p>{t("display.multimonNote")}</p>
           </Show>
-          <Show when={!current().multimon}>
+          <Show when={!useMultimon()}>
           <label class="select-label"><span>{t("display.mode")}</span><select value={current().displayMode} onChange={(event) => update("displayMode", event.currentTarget.value as DisplayMode)}>
             <option value="window">{t("display.mode.window")}</option>
             <option value="workarea">{t("display.mode.workarea")}</option>
@@ -942,10 +948,10 @@ export function App() {
           </Show>
           <label class="select-label"><span>{t("display.resize")}</span><select value={current().resizeBehavior} onChange={(event) => update("resizeBehavior", event.currentTarget.value as ResizeBehavior)}>
             <option value="dynamic">{t("display.resize.dynamic")}</option>
-            <option value="scale" disabled={current().multimon}>{t("display.resize.scale")}</option>
+            <option value="scale" disabled={useMultimon()}>{t("display.resize.scale")}</option>
             <option value="fixed">{t("display.resize.fixed")}</option>
           </select></label>
-          <Show when={vrde() && !current().multimon && current().resizeBehavior === "scale"}>
+          <Show when={vrde() && !useMultimon() && current().resizeBehavior === "scale"}>
             <label class="select-label"><span>{t("display.wayland")}</span>
               <select value={current().resizeGuest || ""} onChange={e => update("resizeGuest", e.currentTarget.value)}>
                 <option value="">{t("vm.off")}</option>
@@ -956,13 +962,13 @@ export function App() {
               <small>{t("display.waylandNote")}</small>
             </label>
           </Show>
-          <label class="select-label"><span>{t("display.depth")}</span><select value={gnomeRdp() && current().colorDepth !== "32" ? "auto" : current().colorDepth} onChange={(event) => update("colorDepth", event.currentTarget.value as ColorDepth)}>
+          <label class="select-label"><span>{t("display.depth")}</span><select value={restrictedDepth() && current().colorDepth !== "32" ? "auto" : current().colorDepth} onChange={(event) => update("colorDepth", event.currentTarget.value as ColorDepth)}>
             <option value="auto">{t("display.depth.auto")}</option>
             <option value="32">{t("display.depth.32")}</option>
-            <option hidden={gnomeRdp()} disabled={gnomeRdp()} value="24">{t("display.depth.24")}</option>
-            <option hidden={gnomeRdp()} disabled={gnomeRdp()} value="16">{t("display.depth.16")}</option>
-            <option hidden={gnomeRdp()} disabled={gnomeRdp()} value="15">{t("display.depth.15")}</option>
-            <option hidden={gnomeRdp()} disabled={gnomeRdp()} value="8">{t("display.depth.8")}</option>
+            <option hidden={restrictedDepth()} disabled={restrictedDepth()} value="24">{t("display.depth.24")}</option>
+            <option hidden={restrictedDepth()} disabled={restrictedDepth()} value="16">{t("display.depth.16")}</option>
+            <option hidden={restrictedDepth()} disabled={restrictedDepth()} value="15">{t("display.depth.15")}</option>
+            <option hidden={restrictedDepth()} disabled={restrictedDepth()} value="8">{t("display.depth.8")}</option>
           </select></label>
           <div class="port-row">
             <label class="select-label"><span>{t("display.scale")}</span><select value={String(current().scale)} onChange={(event) => update("scale", Number(event.currentTarget.value))}>
@@ -976,8 +982,8 @@ export function App() {
               <For each={[100, 125, 150, 175, 200, 250, 300, 400, 500]}>{(value) => <option value={String(value)}>{value} %</option>}</For>
             </select></label>
           </div>
-          <p>{t(gnomeRdp() ? "display.gnomeDepth" : "display.depthNote")}</p>
-          <p>{t("display.resizeNote")}</p>
+          <p>{t(krdp() ? "display.krdpDepth" : restrictedDepth() ? "display.gnomeDepth" : "display.depthNote")}</p>
+          <p>{t(krdp() ? "display.krdpResize" : "display.resizeNote")}</p>
           <p>{t("display.scaleNote")}</p>
         </section></Show>
 
@@ -1006,7 +1012,7 @@ export function App() {
         <Show when={desktopShares() || vrde() || current().protocol==="rustdesk"}><section class="section-card"><div class="section-head"><div><span class="eyebrow">{t("session.eyebrow")}</span><h2>{t("session.title")}</h2></div><span class="keychain">{t("session.keychain")}</span></div>
           <Show when={graphicalRdp()}><div class="toggle-grid">
             <Toggle label={t("session.clipboard")} checked={current().clipboard} onChange={(value) => update("clipboard", value)} />
-            <Toggle label={t("session.audio")} checked={current().audio} onChange={(value) => update("audio", value)} />
+            <Show when={!krdp()}><Toggle label={t("session.audio")} checked={current().audio} onChange={(value) => update("audio", value)} /></Show>
             <Show when={!vrde() && !linuxRdp()}>
               <Toggle label={t("session.printer")} checked={current().printer} onChange={(value) => update("printer", value)} />
               <Toggle label={t("session.smartcard")} checked={current().smartcard} onChange={(value) => update("smartcard", value)} />
@@ -1017,6 +1023,26 @@ export function App() {
               <Toggle label={t("session.microphone")} checked={current().microphone} onChange={(value) => update("microphone", value)} />
             </Show>
           </div></Show>
+          <Show when={krdp()}>
+            <p>{t("session.krdpNote")}</p>
+            <div class="shares">
+              <label class="select-label">{t("audio.krdpTitle")}
+                <select value={current().krdpAudioSsh} onChange={e => update("krdpAudioSsh", e.currentTarget.value)}>
+                  <option value="">{t("vm.off")}</option>
+                  <For each={audioHosts()}>{p =>
+                    <option value={p.id} selected={p.id === current().krdpAudioSsh}>{p.name} · {p.username}@{p.host}</option>
+                  }</For>
+                  <Show when={current().krdpAudioSsh && !audioHosts().some(p => p.id === current().krdpAudioSsh)}>
+                    <option selected value={current().krdpAudioSsh}>{t("audio.krdpError")}</option>
+                  </Show>
+                </select>
+              </label>
+              <p>{t("audio.krdpHelp")}</p>
+              <Show when={audioHosts().find(p => p.id === current().krdpAudioSsh)}>{guest =>
+                <button class="secondary small" onClick={() => setupKey(guest())}>{t("ssh.keySetup")}</button>
+              }</Show>
+            </div>
+          </Show>
           <Show when={linuxRdp()}>
             <div class="shares">
               <label class="select-label">{t("cups.title")}
@@ -1044,7 +1070,7 @@ export function App() {
               </Show>
             </div>
           </Show>
-          <Show when={current().protocol === "rdp" && current().rdpTarget !== "windows" && current().audio}>
+          <Show when={current().protocol === "rdp" && !krdp() && current().rdpTarget !== "windows" && current().audio}>
             <div class="shares">
               <label class="select-label">{t("audio.title")}
                 <select value={current().audioSsh} onChange={event => update("audioSsh",event.currentTarget.value)}>

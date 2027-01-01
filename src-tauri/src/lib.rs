@@ -18,6 +18,7 @@ mod desklet;
 mod vbox;
 mod reverse_share;
 mod linux_audio;
+mod krdp_audio;
 mod rdp_options;
 mod cups;
 #[cfg(target_os = "macos")]
@@ -170,6 +171,8 @@ struct RemoteProfile {
     audio: bool,
     #[serde(default)]
     audio_ssh: String,
+    #[serde(default)]
+    krdp_audio_ssh: String,
     #[serde(default)]
     rdp_target: cups::Target,
     #[serde(default)]
@@ -482,6 +485,16 @@ fn validate_shared_folder(folder: &SharedFolder) -> Result<(), String> {
     Ok(())
 }
 
+impl RemoteProfile {
+    fn is_krdp(&self) -> bool {
+        self.protocol == Protocol::Rdp && self.rdp_target == cups::Target::Krdp
+    }
+
+    fn use_multimon(&self) -> bool {
+        self.multimon && !self.is_krdp()
+    }
+}
+
 fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
     vbox::validate(profile)?;
     reverse_share::validate(profile)?;
@@ -548,7 +561,7 @@ fn validate_profile(profile: &RemoteProfile) -> Result<(), String> {
     }
     // Bei mehreren Monitoren bestimmt die Bildschirmanordnung die Größe; die
     // Felder des Fenstermodus werden dann nicht gelesen.
-    if matches!(profile.protocol, Protocol::Rdp | Protocol::Vrde) && profile.display_mode == DisplayMode::Window && !profile.multimon {
+    if matches!(profile.protocol, Protocol::Rdp | Protocol::Vrde) && profile.display_mode == DisplayMode::Window && !profile.use_multimon() {
         // FreeRDP verlangt Vielfache von 2 und lehnt Winzformate ab.
         if profile.width < 640 || profile.height < 480 {
             return Err("err.windowTooSmall".into());
@@ -606,13 +619,13 @@ fn validate_rdp_extras(profile: &RemoteProfile) -> Result<(), String> {
     }
     // Mit `/multimon` bestimmt die Monitoranordnung die Größe; `/smart-sizing`
     // würde das Bild zusätzlich verzerren.
-    if profile.multimon && profile.resize_behavior == ResizeBehavior::Scale {
+    if profile.use_multimon() && profile.resize_behavior == ResizeBehavior::Scale {
         return Err("err.multimonScale".into());
     }
     ensure_list_value(profile.keyboard_layout.trim())?;
     rdp_options::arguments(profile)?;
     let monitors = profile.monitors.trim();
-    if !monitors.is_empty()
+    if !profile.is_krdp() && !monitors.is_empty()
         && (monitors.len() > 64
             || !monitors.split(',').all(|id| !id.is_empty() && id.len() <= 10 && id.bytes().all(|b| b.is_ascii_digit())))
     {
@@ -1194,7 +1207,13 @@ fn display_arguments(profile: &RemoteProfile, backend: Backend) -> Vec<String> {
     // FreeRDP skips automatic GFX setup with /bpp. GNOME requires GFX and 32 bits.
     let gnome = profile.protocol == Protocol::Rdp && profile.rdp_target == cups::Target::Gnome;
     let append_depth = |args: &mut Vec<String>| {
-        if gnome {
+        if profile.is_krdp() {
+            // KRDP requires GFX and supports AVC420. Bare /gfx does not enable H.264.
+            if profile.color_depth == ColorDepth::Bits32 {
+                args.push("/bpp:32".into());
+            }
+            args.push("/gfx:AVC420".into());
+        } else if gnome {
             if profile.color_depth == ColorDepth::Bits32 {
                 args.extend(["/bpp:32".into(), "/gfx".into()]);
             }
@@ -1205,7 +1224,7 @@ fn display_arguments(profile: &RemoteProfile, backend: Backend) -> Vec<String> {
     // Mit `/multimon` legt der SDL-Client je Monitor ein randloses Fenster in
     // Monitorgröße an. Fenstergröße, Vollbild und `/smart-sizing` wertet er
     // dann nicht aus (sdl_context.cpp), deshalb entfallen sie hier.
-    if profile.multimon {
+    if profile.use_multimon() {
         arguments.push("/multimon".into());
         let monitors = profile.monitors.trim();
         if !monitors.is_empty() {
@@ -1263,7 +1282,7 @@ fn rdp_arguments(profile: &RemoteProfile, backend: Backend) -> Result<Vec<String
     if backend == Backend::Cocoa && profile.entra_id {
         return Err("err.entraIdBackend".into());
     }
-    if backend == Backend::Cocoa && profile.multimon {
+    if backend == Backend::Cocoa && profile.use_multimon() {
         return Err("err.multimonBackend".into());
     }
     let mut arguments = vec![format!("/v:{}", rdp_target(&profile.host, profile.rdp_tcp_port))];
@@ -1320,7 +1339,9 @@ fn rdp_arguments(profile: &RemoteProfile, backend: Backend) -> Result<Vec<String
     if profile.clipboard {
         arguments.push("+clipboard".into());
     }
-    if profile.audio {
+    if profile.is_krdp() {
+        arguments.push("/audio-mode:none".into());
+    } else if profile.audio {
         arguments.push("/sound".into());
     }
     if profile.microphone && profile.rdp_target != cups::Target::Krdp {
@@ -2044,6 +2065,7 @@ fn spawn_session(app: &tauri::AppHandle, profile: &RemoteProfile, retry: bool, c
     let resize = cosmic_resize::launch(profile, child.id());
     let shares = reverse_share::launch(app, profile);
     linux_audio::launch(app, profile);
+    let playback = krdp_audio::launch(app, profile);
     let printing = reverse_share::launch_printer(app, profile);
     let vm = profile.started.clone();
     let retry_profile = retry.then(|| profile.clone());
@@ -2056,6 +2078,7 @@ fn spawn_session(app: &tauri::AppHandle, profile: &RemoteProfile, retry: bool, c
         drop(resize);
         drop(shares);
         drop(printing);
+        drop(playback);
         // Warum die Sitzung endete, gehört ans Ende des Protokolls – sonst
         // steht dort nur abgeschnittener Verkehr und niemand weiss, ob
         // FreeRDP abstürzte, sich beendete oder getrennt wurde.
@@ -3759,6 +3782,7 @@ mod tests {
             clipboard: true,
             audio: false,
             audio_ssh: String::new(),
+            krdp_audio_ssh: String::new(),
             rdp_target: cups::Target::Other,
             cups_ssh: String::new(),
             mac_printer: String::new(),
@@ -4283,6 +4307,38 @@ mod tests {
         }
         p.protocol = Protocol::Vrde;
         assert!(display_arguments(&p, Backend::Sdl).contains(&"/bpp:32".to_string()));
+    }
+
+    #[test]
+    fn krdp_offers_avc420_and_one_display_without_changing_saved_options() {
+        let mut p = profile();
+        p.rdp_target = cups::Target::Krdp;
+        p.audio = true;
+        p.microphone = true;
+        p.clipboard = true;
+        p.multimon = true;
+        p.monitors = "0,1".into();
+        for depth in [ColorDepth::Auto, ColorDepth::Bits32, ColorDepth::Bits24,
+                      ColorDepth::Bits16, ColorDepth::Bits15, ColorDepth::Bits8] {
+            p.color_depth = depth;
+            let args = rdp_arguments(&p, Backend::Sdl).unwrap();
+            assert_eq!(args.iter().filter(|v| v.starts_with("/gfx")).count(), 1);
+            for opt in ["/gfx:AVC420", "+dynamic-resolution", "+clipboard", "/audio-mode:none"] {
+                assert!(args.iter().any(|v| v == opt));
+            }
+            for opt in ["/multimon", "/monitors:", "/sound", "/microphone", "/drive:"] {
+                assert!(!args.iter().any(|v| v.starts_with(opt)));
+            }
+            assert_eq!(args.iter().any(|v| v.starts_with("/bpp:")), depth == ColorDepth::Bits32);
+        }
+        p.resize_behavior = ResizeBehavior::Scale;
+        assert!(rdp_arguments(&p, Backend::Sdl).unwrap().iter().any(|v| v == "/smart-sizing"));
+        p.resize_behavior = ResizeBehavior::Dynamic;
+        p.rdp_target = cups::Target::Windows;
+        let args = rdp_arguments(&p, Backend::Sdl).unwrap();
+        for opt in ["/multimon", "/monitors:0,1", "/sound", "/microphone", "/bpp:8"] {
+            assert!(args.iter().any(|v| v == opt));
+        }
     }
 
     #[test]

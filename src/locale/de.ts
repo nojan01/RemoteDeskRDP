@@ -350,8 +350,16 @@ export const de: Record<string, string> = {
   "help.title": "Hilfe & Kompatibilität",
   "help.close": "Schließen",
 
+  "display.krdpDepth": "Automatisch und 32 Bit bieten KRDP H.264 (AVC420) über RDP-GFX an. Der Server bestimmt die Bildqualität.",
+  "display.krdpResize": "Ein virtueller Bildschirm kann der Fenstergröße folgen. Bei einem gespiegelten Bildschirm empfiehlt sich die lokale Bildskalierung.",
+  "session.krdpNote": "KRDP unterstützt Text in der Zwischenablage. Für Dateien verwende die SSHFS-Ordnerfreigabe. Ton und Mikrofon werden über KRDP derzeit nicht übertragen.",
+  "audio.krdpTitle": "KDE-Ton zum Mac über SSH · optional",
+  "audio.krdpHelp": "Wähle das SSH-Profil des angemeldeten Plasma-Benutzers auf demselben Rechner. Der Mac spielt ab Verbindungsstart alle Töne des Standardausgangs ab. Der Ton bleibt auch lokal hörbar.",
+  "audio.krdpError": "KDE-Ton nicht verfügbar. SSH-Schlüssel, Plasma-Anmeldung, pactl und parec prüfen.",
+  "help.krdp.h": "KDE Plasma unter Wayland mit KRDP",
+  "help.krdp.body": "<p><b>Auf dem Zielrechner</b> in Plasma anmelden und in den Systemeinstellungen den Fernzugriff über Remote Desktop aktivieren. Zugangsdaten und Port (meist 3389) dort prüfen. Wake-on-LAN allein meldet dich nach einem Neustart nicht an.</p><p><b>Auf dem Mac</b> RDP und Linux · KDE KRDP wählen. Host, Port und die in KRDP eingerichteten Zugangsdaten eintragen und das Zertifikat prüfen.</p><p>Automatisch und 32 Bit bieten AVC420 an. Bei einem virtuellen Bildschirm die Auflösung mitziehen lassen, sofern die Plasma-Version dies unterstützt. Bei Spiegelung oder unveränderter Auflösung das Bild lokal auf Fenstergröße skalieren.</p><p>Die Zwischenablage überträgt Text. Für Dateien ein SSH-Profil mit Schlüssel für denselben Rechner wählen, SSHFS dort installieren und den Mac-Ordner freigeben. Dateien im Dateimanager über diesen Ordner kopieren. Für Drucker CUPS über SSH verwenden. KRDP überträgt derzeit weder Ton noch Mikrofon.</p><p>Für den Ton zum Mac unter KDE-Ton das SSH-Profil des angemeldeten Plasma-Benutzers wählen. Voraussetzung sind eine SSH-Schlüsselanmeldung und PipeWire mit PulseAudio-Kompatibilität oder PulseAudio sowie pactl und parec (unter Debian im Paket pulseaudio-utils). Beim Verbindungsversuch startet die Übertragung aller Töne des Standardausgangs inklusive Benachrichtigungen. Sie endet mit dem RDP-Fenster. Der Rechner vor Ort wird nicht stummgeschaltet. Bei Wechsel des Ausgabegeräts neu verbinden.</p>",
   "help.targets.h": "Unterstützte Ziele",
-  "help.targets.body": "<p><b>Windows</b> über RDP oder VNC; <b>Linux</b> über RDP mit xrdp oder VNC; <b>macOS</b> über die Bildschirmfreigabe per VNC. RemoteDeskRDP öffnet VNC-Sitzungen in einem eigenen Fenster.</p>",
+  "help.targets.body": "<p><b>Windows</b> über RDP oder VNC; <b>Linux</b> über RDP mit xrdp, GNOME Remote Desktop oder KDE KRDP sowie über VNC; <b>macOS</b> über die Bildschirmfreigabe per VNC. RemoteDeskRDP öffnet VNC-Sitzungen in einem eigenen Fenster.</p>",
 
   "help.ports.h": "Ports",
   "help.ports.body": "<p>RDP TCP und UDP: 3389. Beide Werte sind pro Profil anpassbar.</p>",
@@ -419,7 +427,7 @@ export const de: Record<string, string> = {
     "<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>",
 
   "license.rustdesk.h": "RustDesk 1.5.5 – Lizenz AGPL-3.0",
-  "license.rustdesk.body": "<p>© RustDesk contributors. Optionale, eigenständige, unveränderte Anwendung. Lizenztext im App-Paket unter Resources/resources/licenses/RustDesk-AGPL.txt. Quellcode</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.43/rustdesk-1.5.5-source.tar.gz</p>",
+  "license.rustdesk.body": "<p>© RustDesk contributors. Optionale, eigenständige, unveränderte Anwendung. Lizenztext im App-Paket unter Resources/resources/licenses/RustDesk-AGPL.txt. Quellcode</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.44/rustdesk-1.5.5-source.tar.gz</p>",
   "license.modules.h": "Verwendete Module und deren Lizenzen",
   "license.modules.body":
     "<p>RemoteDeskRDP liefert die folgenden Fremdkomponenten mit. Maßgeblich ist jeweils der vollständige Lizenztext des Projekts.</p>" +

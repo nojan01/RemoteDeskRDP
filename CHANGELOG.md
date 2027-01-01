@@ -2,6 +2,11 @@
 
 All notable changes to RemoteDeskRDP are documented here.
 
+## 0.7.44 – 2027-01-01
+
+- KDE KRDP aktiviert den GFX-Kanal mit H.264 AVC420 auch bei festen 32 Bit. Die Hilfe erklärt dynamische Auflösung, SSHFS und CUPS. Optional überträgt SSH den Ton der Plasma-Sitzung zum Mac.
+- KDE KRDP now enables GFX with H.264 AVC420 even at fixed 32-bit colour depth. Help covers dynamic resolution, SSHFS and CUPS. An optional SSH stream plays Plasma audio on the Mac.
+
 ## 0.7.43 – 2026-12-28
 
 - FreeRDP 3.35.0 bringt Korrekturen bei Grafik, Fensterdarstellung und Eingabe. Die macOS-Anpassungen für Zwischenablage und Dateitransfer sowie die GNOME-Farbtiefenkorrektur bleiben erhalten.
