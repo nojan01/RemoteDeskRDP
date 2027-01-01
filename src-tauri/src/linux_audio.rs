@@ -10,6 +10,7 @@ pub(super) enum Action {
 
 fn enabled(p: &RemoteProfile) -> bool {
     p.protocol == Protocol::Rdp
+        && !p.is_krdp()
         && p.rdp_target != cups::Target::Windows
         && p.audio
         && !p.audio_ssh.is_empty()
@@ -96,6 +97,10 @@ mod tests {
         p.audio = true;
         assert!(!enabled(&p));
         p.audio_ssh = "linux".into();
+        assert!(enabled(&p));
+        p.rdp_target = cups::Target::Krdp;
+        assert!(!enabled(&p));
+        p.rdp_target = cups::Target::Gnome;
         assert!(enabled(&p));
         p.audio = false;
         assert!(!enabled(&p));

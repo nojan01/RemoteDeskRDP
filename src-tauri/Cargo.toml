@@ -1,6 +1,6 @@
 [package]
 name = "remotedeskrdp"
-version = "0.7.43"
+version = "0.7.44"
 description = "Standalone Remote Desktop client for macOS"
 authors = ["Norbert Jander"]
 license = "MIT"
@@ -13,6 +13,7 @@ name = "remotedeskrdp_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
+cc = "1"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]

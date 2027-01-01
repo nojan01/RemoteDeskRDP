@@ -38,3 +38,7 @@ echo 'PASS: FreeRDP keyboard mappings, layout and advanced options'
 "${test_root}/TestOptions" /v:localhost
 "${test_root}/TestOptions" /v:localhost /bpp:32 /gfx
 echo 'PASS: GNOME automatic and fixed 32-bit depth with GFX'
+for option in /size:1920x1080 /bpp:32; do
+  "${test_root}/TestOptions" /v:localhost "$option" /gfx:AVC420 +dynamic-resolution /audio-mode:none +clipboard /network:auto
+done
+echo 'PASS: KRDP AVC420 with automatic and fixed 32-bit depth, dynamic resolution and no playback'

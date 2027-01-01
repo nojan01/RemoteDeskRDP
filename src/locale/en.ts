@@ -349,8 +349,16 @@ export const en: Record<string, string> = {
   "help.title": "Help & compatibility",
   "help.close": "Close",
 
+  "display.krdpDepth": "Automatic and 32-bit modes offer H.264 (AVC420) over RDP-GFX to KRDP. The server controls image quality.",
+  "display.krdpResize": "A single virtual display can follow the window size. For a mirrored display, use local image scaling.",
+  "session.krdpNote": "KRDP supports clipboard text. Use SSHFS folder sharing for files. KRDP currently offers no audio playback or microphone forwarding.",
+  "audio.krdpTitle": "KDE audio to Mac over SSH · optional",
+  "audio.krdpHelp": "Select the SSH profile of the signed-in Plasma user on the same host. All sound from the default output is streamed to your Mac when the connection starts. Local playback continues.",
+  "audio.krdpError": "KDE audio unavailable. Check the SSH key, Plasma session, pactl and parec.",
+  "help.krdp.h": "KDE Plasma on Wayland with KRDP",
+  "help.krdp.body": "<p><b>On the remote computer</b>, sign in to Plasma and enable Remote Desktop in System Settings. Check the credentials and port (usually 3389) there. Wake-on-LAN alone does not sign you in after a restart.</p><p><b>On the Mac</b>, select RDP and Linux · KDE KRDP. Enter the host, port and credentials configured in KRDP and verify the certificate.</p><p>Automatic and 32-bit modes offer AVC420. Enable dynamic resolution for a single virtual display if supported by your Plasma version. For mirrored displays or if the resolution stays fixed, scale the image to the window locally.</p><p>The clipboard transfers text. For files, select a key-based SSH profile for the same host, install SSHFS there and share a Mac folder. Copy files through that folder in the file manager. Use CUPS over SSH for printers. KRDP currently offers no audio playback or microphone forwarding.</p><p>To hear sound on the Mac, select the SSH profile of the signed-in Plasma user under KDE audio. This requires SSH key access, PipeWire with PulseAudio compatibility or PulseAudio, and pactl and parec (pulseaudio-utils on Debian). Streaming starts with the connection attempt and includes all sound from the default output, including notifications. Closing the RDP window stops the stream. Local playback continues. Reconnect after switching output devices.</p>",
   "help.targets.h": "Supported targets",
-  "help.targets.body": "<p><b>Windows</b> over RDP or VNC; <b>Linux</b> over RDP with xrdp or VNC; <b>macOS</b> through Screen Sharing over VNC. RemoteDeskRDP opens VNC sessions in a window of their own.</p>",
+  "help.targets.body": "<p><b>Windows</b> over RDP or VNC; <b>Linux</b> over RDP with xrdp, GNOME Remote Desktop or KDE KRDP, or over VNC; <b>macOS</b> through Screen Sharing over VNC. RemoteDeskRDP opens VNC sessions in a window of their own.</p>",
 
   "help.ports.h": "Ports",
   "help.ports.body": "<p>RDP TCP and UDP: 3389. Both values can be adjusted per profile.</p>",
@@ -418,7 +426,7 @@ export const en: Record<string, string> = {
     "<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>",
 
   "license.rustdesk.h": "RustDesk 1.5.5 – License AGPL-3.0",
-  "license.rustdesk.body": "<p>© RustDesk contributors. Optional, separate, unmodified application. License in Resources/resources/licenses/RustDesk-AGPL.txt inside the app. Source</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.43/rustdesk-1.5.5-source.tar.gz</p>",
+  "license.rustdesk.body": "<p>© RustDesk contributors. Optional, separate, unmodified application. License in Resources/resources/licenses/RustDesk-AGPL.txt inside the app. Source</p><p style='overflow-wrap:anywhere;user-select:text'>https://github.com/nojan01/RemoteDeskRDP/releases/download/v0.7.44/rustdesk-1.5.5-source.tar.gz</p>",
   "license.modules.h": "Modules used and their licences",
   "license.modules.body":
     "<p>RemoteDeskRDP ships the following third-party components. The full licence text of each project is authoritative.</p>" +
